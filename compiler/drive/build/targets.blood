@@ -252,6 +252,16 @@ pub fn qv2_build_shape(mut owner: blood.store_v2.Session, decls: Vec<V2Decl>, pr
     shape
 }
 
+/// Reject options that would produce unusable Xtensa archives. The ESP-IDF
+/// link does not supply Clang sanitizer/profile runtimes and LLVM 22's LTO
+/// prelink tries to materialize unsupported Xtensa PIC relocations.
+pub fn qv2_esp32s3_option_refusal(sanitizer: compiler.Sanitizer, lto: blood.drive_core.LtoMode, pgo: blood.drive_core.PgoMode) -> Option<str> {
+    if sanitizer.is_enabled() { return .Some("ESP32-S3 does not provide a Clang sanitizer runtime. Remove the sanitizer flag.") }
+    if !(lto is .Off) { return .Some("ESP32-S3 static libraries require native Xtensa objects. Pass --lto off.") }
+    if !(pgo is .Off) { return .Some("ESP32-S3 has no profile runtime. Pass --pgo off.") }
+    .None
+}
+
 /// The target rules a link answers before touching the store: a header needs a library kind, an
 /// Apple app target builds one static archive, and `--staticlib` ships arm64 Apple slices and
 /// Linux ELF targets and the ESP32-S3.

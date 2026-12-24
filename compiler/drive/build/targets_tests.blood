@@ -858,6 +858,18 @@ test "K2 --state-type publishes its ABI sidecar and invalidates it when the layo
     }
 }
 
+test "ESP32-S3 refuses instrumentation and LTO before compiling an archive" {
+    assert qv2_esp32s3_option_refusal(.None, .Off, .Off) is .None
+    for san in [compiler.Sanitizer.Address, compiler.Sanitizer.Thread, compiler.Sanitizer.Undefined] {
+        assert qv2_esp32s3_option_refusal(san, .Off, .Off) is .Some(why) && why.contains("sanitizer")
+    }
+    for mode in [blood.drive_core.LtoMode.Thin, blood.drive_core.LtoMode.Full] {
+        assert qv2_esp32s3_option_refusal(.None, mode, .Off) is .Some(why) && why.contains("--lto off")
+    }
+    assert qv2_esp32s3_option_refusal(.None, .Off, .Generate { dir: "" }) is .Some(_)
+    assert qv2_esp32s3_option_refusal(.None, .Off, .Use { profdata: "profile" }) is .Some(_)
+}
+
 test "K2 build targets admit wasm, Apple app, library, header, IR and state flags, and refuse an unrepresentable link" {
     let admitted: Vec<Command> = [
         .Build { entry: "app.main", out: "app", target: "wasm32-unknown-unknown" },

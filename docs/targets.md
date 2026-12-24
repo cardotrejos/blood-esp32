@@ -63,7 +63,8 @@ Espressif LLVM 22.1.4 may overwrite in a non-leaf prologue.
 Use one Blood library per firmware. Checked traps terminate through the processor's
 exception path. There are no desktop trap-recovery hooks. The port does not support
 standalone executables, dynamic libraries, by-value C aggregates or a host OS service
-layer. It does not select a chip for other members of the ESP32 family.
+layer. The driver rejects sanitizer, LTO and PGO builds on this target. It does not
+select a chip for other members of the ESP32 family.
 
 ## Other accepted spellings
 
