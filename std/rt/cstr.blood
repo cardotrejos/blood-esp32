@@ -64,7 +64,7 @@ priv fn ffi_cstr_try_map(hint: u64, csize: u64) -> u64 {
         win_opt_ptr_raw(provide { std.rt.WinRtSys } {
             std.rt.WinRtSys.virtual_alloc(win_opt_ptr(hint), csize, WIN_MEM_RESERVE, WIN_PAGE_NOACCESS)
         })
-    } else if std.os.target() is .Wasm {
+    } else if std.os.target() is .Wasm | .BareMetal {
         0u64
     } else {
         provide { std.rt.RtSys } {
@@ -113,7 +113,7 @@ priv fn ffi_cstr_ensure_region() -> (u64, u64, u64) {
                     }
                     provide { std.rt.WinRtSys } { std.rt.WinRtSys.get_system_info(mut info) }
                     info.page_size.to_i32()
-                } else if std.os.target() is .Wasm {
+                } else if std.os.target() is .Wasm | .BareMetal {
                     0i32
                 } else {
                     provide { CStrPageSys } { CStrPageSys.getpagesize() }
@@ -142,7 +142,7 @@ priv fn ffi_cstr_ensure_region() -> (u64, u64, u64) {
                     win_opt_ptr_raw(provide { std.rt.WinRtSys } {
                         std.rt.WinRtSys.virtual_alloc(win_opt_ptr(mapped), owner_map_bytes, WIN_MEM_COMMIT, WIN_PAGE_READWRITE)
                     }) != 0u64
-                } else if std.os.target() is .Wasm {
+                } else if std.os.target() is .Wasm | .BareMetal {
                     false
                 } else {
                     provide { std.rt.RtSys } {
@@ -152,7 +152,7 @@ priv fn ffi_cstr_ensure_region() -> (u64, u64, u64) {
                 if !owner_ok {
                     if std.os.target() is .Windows {
                         let _ = provide { std.rt.WinRtSys } { std.rt.WinRtSys.virtual_free(win_opt_ptr(mapped), 0u64, WIN_MEM_RELEASE) }
-                    } else if !(std.os.target() is .Wasm) {
+                    } else if !(std.os.target() is .Wasm | .BareMetal) {
                         let _ = provide { std.rt.RtSys } { std.rt.RtSys.munmap(mapped, csize) }
                     }
                     std.rt.atomic_store_at<u32>(state_at, 3u32, std.sync.Ordering.Release)
@@ -387,7 +387,7 @@ pub fn ffi_cstr_retire_slot(page_addr: u64) {
         provide { std.rt.WinRtSys } {
             let _ = std.rt.WinRtSys.virtual_free(win_opt_ptr(page_addr), map_bytes, WIN_MEM_DECOMMIT)
         }
-    } else if !(std.os.target() is .Wasm) {
+    } else if !(std.os.target() is .Wasm | .BareMetal) {
         provide { std.rt.RtSys } {
             let _ = std.rt.RtSys.madvise(page_addr, map_bytes, SLAB_MADV_RELEASE)
             let _ = std.rt.RtSys.mprotect(page_addr, map_bytes, std.rt.PROT_NONE)
@@ -562,7 +562,7 @@ priv fn ffi_cstr_arena_raw(p: u64, n: u64) -> u64 needs { std.mem.Arena } {
             win_opt_ptr_raw(provide { std.rt.WinRtSys } {
                 std.rt.WinRtSys.virtual_alloc(win_opt_ptr(page_addr), map_bytes, WIN_MEM_COMMIT, WIN_PAGE_READWRITE)
             }) != 0u64
-        } else if std.os.target() is .Wasm {
+        } else if std.os.target() is .Wasm | .BareMetal {
             false
         } else {
             provide { std.rt.RtSys } {

@@ -8,6 +8,7 @@ test "the host Target uses the host OS and canonical LLVM architecture spelling"
     assert host_target_of(.Aarch64, .Linux) == LINUX_ARM64 && host_target_of(.Aarch64, .Linux).triple() == "aarch64-unknown-linux-gnu"
     assert host_target_of(.X86_64, .MacOs) == MACOS_X64 && host_target_of(.X86_64, .MacOs).triple() == "x86_64-apple-darwin"
     assert host_target_of(.Aarch64, .MacOs) == MACOS_ARM64 && host_target_of(.Aarch64, .MacOs).triple() == "aarch64-apple-darwin"
+    assert host_target_of(.Aarch64, .BareMetal) == ESP32S3 && ESP32S3.triple() == "xtensa-esp-unknown-elf"
     assert host_target_of(.Aarch64, .Wasm) == MACOS_ARM64 && host_target_of(.Aarch64, .Wasm).triple() == "aarch64-apple-darwin"
 }
 

@@ -383,7 +383,7 @@ pub fn std.sys.wait_no_reap(idtype: i32, id: i32, nohang: bool) -> Option<std.sy
     if std.os.target() is .Windows {
         fail std.sys.io_of(std.os.ENOSYS, "waitid")
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, "waitid")
     };
     let options: i32 = std.sys.WEXITED | std.sys.WNOWAIT | (if nohang { std.sys.WNOHANG } else { 0i32 });
@@ -489,7 +489,7 @@ pub layer std.sys.SystemProcess: std.sys.Process {
         };
         if std.os.target() is .Windows {
             win_run_child(cmd)?
-        } else if std.os.target() is .Wasm {
+        } else if std.os.target() is .Wasm | .BareMetal {
             fail std.sys.io_of(std.os.ENOSYS, cmd.program)
         } else {
             provide { std.os.Libc, std.sys.ProcSys } { run_child(cmd)? }
@@ -514,7 +514,7 @@ pub layer std.sys.SystemProcess: std.sys.Process {
         };
         if std.os.target() is .Windows {
             win_kill(pid, sig)?
-        } else if std.os.target() is .Wasm {
+        } else if std.os.target() is .Wasm | .BareMetal {
             fail std.os.Errno { code: std.os.ENOSYS }
         } else {
             let _rc: i32 = provide { std.sys.ProcSys } { std.sys.ProcSys.send_signal(pid.to_i32(), sig)? };
@@ -723,7 +723,7 @@ priv fn batch_step(
     if moved == 0 && reaped == 0 && (spin || open == 0) {
         let nap_us: i32 = if spin || open > 0 { BATCH_NAP_MIN_US } else { idle_us }
         if !(std.os.target() is .Windows) {
-            if !(std.os.target() is .Wasm) {
+            if !(std.os.target() is .Wasm | .BareMetal) {
                 provide { std.sys.SleepSys } { std.sys.SleepSys.usleep(nap_us) }
             }
         };
@@ -758,7 +758,7 @@ priv fn batch_run(
     if std.os.target() is .Windows {
         return win_batch_run(cmds, width, watch, mut progress, on_done)
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return Result.Err(std.sys.io_of(std.os.ENOSYS, ""))
     };
     batch_window(cmds, width, watch, mut progress, on_done,
@@ -784,7 +784,7 @@ pub fn std.sys.run_prepared_batch(
     if !std.sys.allows_native_spawn() {
         fail std.sys.io(std.sys.IoKind.Denied, "")
     };
-    if std.os.target() is .Windows | .Wasm { fail std.sys.io_of(std.os.ENOSYS, "") };
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.sys.io_of(std.os.ENOSYS, "") };
     let progress = std.sys.batch_progress();
     match batch_window(cmds, width, false, mut progress, |_p: std.sys.BatchProgress, _o: std.sys.Output| -> bool { true }, launch) {
         Result.Ok(bytes) => bytes,
@@ -877,7 +877,7 @@ priv fn batch_window(
 priv fn hold_signals() -> std.sys.SigSet needs { std.sys.ProcSys } {
     let prior: std.sys.SigSet = std.sys.SigSet { words: [0; 16] };
     if std.os.target() is .Windows { return prior };
-    if std.os.target() is .Wasm { return prior };
+    if std.os.target() is .Wasm | .BareMetal { return prior };
     let guard: std.sys.SigSet = std.sys.SigSet { words: [0; 16] };
     guard.words[0] = std.sys.BATCH_GUARD_BITS;
     let _ = std.sys.ProcSys.sigmask(std.sys.SIG_BLOCK, mut guard, mut prior);
@@ -887,7 +887,7 @@ priv fn hold_signals() -> std.sys.SigSet needs { std.sys.ProcSys } {
 /// Puts back the mask `hold_signals` answered, so a guard signal held back meanwhile lands now.
 priv fn release_signals(prior: std.sys.SigSet) needs { std.sys.ProcSys } {
     if std.os.target() is .Windows { return };
-    if std.os.target() is .Wasm { return };
+    if std.os.target() is .Wasm | .BareMetal { return };
     let set: std.sys.SigSet = prior;
     let was: std.sys.SigSet = std.sys.SigSet { words: [0; 16] };
     let _ = std.sys.ProcSys.sigmask(std.sys.SIG_SETMASK, mut set, mut was);
@@ -896,7 +896,7 @@ priv fn release_signals(prior: std.sys.SigSet) needs { std.sys.ProcSys } {
 /// Whether a guard signal the batch holds back (and the caller's `prior` mask did not) arrived.
 priv fn signal_pending(prior: std.sys.SigSet) -> bool needs { std.sys.ProcSys } {
     if std.os.target() is .Windows { return false };
-    if std.os.target() is .Wasm { return false };
+    if std.os.target() is .Wasm | .BareMetal { return false };
     let set: std.sys.SigSet = std.sys.SigSet { words: [0; 16] };
     let _ = std.sys.ProcSys.sigpending(mut set);
     (set.words[0] & std.sys.BATCH_GUARD_BITS & ~prior.words[0]) != 0
@@ -937,7 +937,7 @@ pub fn std.sys.run_bytes_batch(cmds: Vec<std.sys.RawCommand>, width: u64) -> Vec
     if !std.sys.allows_native_spawn() {
         fail std.sys.io(std.sys.IoKind.Denied, "")
     }
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, "")
     }
     if !(std.os.target() is .Windows) {
@@ -1055,7 +1055,7 @@ priv fn env_map_os_words_for(env: std.sys.EnvMap, fold_first_wins: bool) -> Vec<
 /// `execve(2)` (no `PATH` search, no parent-environment mutation, preserving raw POSIX bytes).
 /// Never returns on success; fails `ENOSYS` on Windows/Wasm or `execve`'s `Errno` on error.
 pub fn std.sys.exec_replace(path: str, argv: Vec<str>, env: std.sys.EnvMap) needs { std.sys.ProcSys } fails { std.os.Errno } {
-    if std.os.target() is .Windows || std.os.target() is .Wasm {
+    if std.os.target() is .Windows || std.os.target() is .Wasm | .BareMetal {
         fail std.os.Errno { code: std.os.ENOSYS }
     }
     let _rc: i32 = std.sys.ProcSys.execve(path, argv, env_map_os_words_for(env, false))?

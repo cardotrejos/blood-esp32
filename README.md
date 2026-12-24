@@ -1,3 +1,8 @@
+> [!NOTE]
+> **Experimental ESP32-S3 port** · [Build with ESP-IDF](docs/targets.md#esp32-s3-static-libraries) · [Compiler changes](https://github.com/cardotrejos/blood-esp32/pull/1) · [Tinta on two e-paper displays](https://github.com/cardotrejos/tinta/blob/main/docs/pruebas.md)
+>
+> This independent fork of [anomalyco/blood](https://github.com/anomalyco/blood/tree/b0153e27) adds a freestanding Xtensa LX7 static library target. The same Blood source runs on a Mac and on the ZecTrix NOTE4 and NOTE4C. The port uses a two-step bootstrap and targets the ESP32-S3 only. The upstream project and its releases remain separate. This mirror omits upstream GitHub Actions workflows.
+
 <div align="center">
 
 <img src="docs/assets/blood.svg" alt="Blood" width="320">

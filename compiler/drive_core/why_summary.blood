@@ -904,7 +904,7 @@ priv const VM_TEST_HINT: str = "To run tests without Clang, try `blood test --en
 priv fn clang_install_how(os: std.os.Os, include_windows_sdk: bool) -> str {
     match os {
         .MacOs => "Xcode Command Line Tools (`xcode-select --install`) or Homebrew LLVM (`brew install llvm`)"
-        .Linux | .Wasm => "`sudo apt install clang lld` (Debian/Ubuntu; if your distro ships Clang older than $MIN_CLANG_MAJOR, install a newer release from https://apt.llvm.org), `sudo dnf install clang lld` (Fedora), or `sudo pacman -S clang lld` (Arch)"
+        .Linux | .Wasm | .BareMetal => "`sudo apt install clang lld` (Debian/Ubuntu; if your distro ships Clang older than $MIN_CLANG_MAJOR, install a newer release from https://apt.llvm.org), `sudo dnf install clang lld` (Fedora), or `sudo pacman -S clang lld` (Arch)"
         .Windows => if include_windows_sdk {
             "LLVM (`winget install LLVM.LLVM` or `scoop install llvm`) and Visual Studio Build Tools (`winget install Microsoft.VisualStudio.2022.BuildTools`, selecting the C++ desktop workload and Windows SDK)"
         } else {
@@ -925,7 +925,7 @@ pub fn spawn_failure_hint(item: str, word: str, os: std.os.Os) -> Option<str> {
     let env_ex = clang_env_example(os)
     let hint = match os {
         .MacOs => "hint: check that the compiler exists and is executable. Blood requires Clang $MIN_CLANG_MAJOR+: install $how, put `clang` on PATH, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT"
-        .Linux | .Wasm => "hint: check that the compiler exists and is executable. Blood requires Clang $MIN_CLANG_MAJOR+: install via $how, put `clang` on PATH, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT"
+        .Linux | .Wasm | .BareMetal => "hint: check that the compiler exists and is executable. Blood requires Clang $MIN_CLANG_MAJOR+: install via $how, put `clang` on PATH, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT"
         .Windows => "hint: check that the compiler exists and is executable. Blood requires Clang $MIN_CLANG_MAJOR+ and Windows SDK / MSVC libraries: install $how, put `clang.exe` on PATH, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT"
     }
     .Some(hint)

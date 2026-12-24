@@ -53,7 +53,7 @@ pub fn std.sys.stat_layout() -> std.sys.StatLayout {
     if std.os.linux() {
         return std.sys.linux_stat_layout(std.os.host_cpu());
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return std.sys.wasi_stat_layout()
     }
     // Windows packs `CStat` at Darwin's offsets (`win_pack_cstat`), except words 15..17 hold its
@@ -198,7 +198,7 @@ pub fn std.sys.stat_timespec_wasi(st: std.sys.CStat, at: u64) -> std.os.Timespec
 }
 
 fn stat_timespec_at(st: std.sys.CStat, at: u64) -> std.os.Timespec {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         std.sys.stat_timespec_wasi(st, at)
     } else {
         std.os.Timespec { sec: st.words[at], nsec: st.words[at + 1] }
@@ -300,7 +300,7 @@ pub fn std.sys.stat_blocks(st: std.sys.CStat) -> i64 {
 
 /// The `st_flags` of `st`: `u32` at byte 116 on Darwin, `0` on Linux and WASM.
 pub fn std.sys.stat_flags(st: std.sys.CStat) -> u32 {
-    if std.os.target() is .Linux | .Wasm { return 0 }
+    if std.os.target() is .Linux | .Wasm | .BareMetal { return 0 }
     let n: std.sys.StatLayout = std.sys.stat_layout();
     ((st.words[n.flags_at].to_u64() >> n.flags_shift) & 0xffffffffu64).to_u32()
 }

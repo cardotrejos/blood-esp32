@@ -812,6 +812,11 @@ priv extern service OsPruneWasmOnly {
     fn probe() -> i32 = "__blood_never_linked_wasm_os_enum_probe";
 }
 
+@target(os: "baremetal")
+priv extern service OsPruneBareMetalOnly {
+    fn probe() -> i32 = "__blood_never_linked_baremetal_os_enum_probe";
+}
+
 priv fn os_prune_match_guard(run_foreign: bool) -> u8 {
     match std.os.target() {
         .Linux => {
@@ -825,6 +830,10 @@ priv fn os_prune_match_guard(run_foreign: bool) -> u8 {
         .Windows => {
             if run_foreign { let _ = provide { OsPruneWindowsOnly } { OsPruneWindowsOnly.probe() } }
             2u8
+        }
+        .BareMetal => {
+            if run_foreign { let _ = provide { OsPruneBareMetalOnly } { OsPruneBareMetalOnly.probe() } }
+            4u8
         }
         .Wasm => {
             if run_foreign { let _ = provide { OsPruneWasmOnly } { OsPruneWasmOnly.probe() } }
@@ -860,9 +869,11 @@ test "std.os.target() matches std.os.target_os(), derives Eq/Ord/Hash/Show/Pack,
     assert (t == .MacOs) == (raw == 1u8)
     assert (t == .Windows) == (raw == 2u8)
     assert (t == .Wasm) == (raw == 3u8)
+    assert (t == .BareMetal) == (raw == 4u8)
     assert (t is .Linux) == std.os.linux()
     assert (t is .MacOs) == std.os.macos()
     assert (t is .Windows) == std.os.windows()
+    assert std.os.Os.Wasm < std.os.Os.BareMetal
     assert std.os.Os.Linux < std.os.Os.MacOs && std.os.Os.MacOs < std.os.Os.Windows && std.os.Os.Windows < std.os.Os.Wasm
     let shown: str = ""
     std.Show.show(std.os.Os.Windows, mut shown)
@@ -965,12 +976,15 @@ test "os_from_tag and dns_eai_for_os cover all std.os.Os variants and tag fallba
     assert os_from_tag(1u8) == std.os.Os.MacOs
     assert os_from_tag(2u8) == std.os.Os.Windows
     assert os_from_tag(3u8) == std.os.Os.Wasm
+    assert os_from_tag(4u8) == std.os.Os.BareMetal
+    assert std.os.os_names(std.os.Os.BareMetal).exe_suffix == ".elf"
     assert os_from_tag(255u8) == std.os.Os.Wasm
     assert os_from_tag(std.os.target_os()) == std.os.target()
     assert dns_eai_for_os(std.os.Os.Linux).noname == -2
     assert dns_eai_for_os(std.os.Os.MacOs).noname == 8
     assert dns_eai_for_os(std.os.Os.Windows).noname == 11001
     assert dns_eai_for_os(std.os.Os.Wasm).noname == 8
+    assert dns_eai_for_os(std.os.Os.BareMetal).noname == 8
 }
 
 test "SockValue LE accessors round-trip exact max offsets without touching neighbor bytes" {

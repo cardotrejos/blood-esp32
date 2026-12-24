@@ -250,7 +250,7 @@ priv fn thread_clamp_and_round(raw: u64, min_bytes: u64, align: u64) -> std.Opti
 /// the live [[rt_page_bytes]] and platform minimum to handle cold-cache 64 KiB-page hosts.
 @overflow(wrap)
 pub fn thread_precheck_options(name: std.Option<str>, stack_bytes: std.Option<u64>) -> i32 {
-    if std.os.target() is .Wasm || std.perf.steps() != 0 {
+    if std.os.target() is .Wasm | .BareMetal || std.perf.steps() != 0 {
         return std.os.ENOTSUP
     }
     if name is .Some(text) {
@@ -272,7 +272,7 @@ pub fn thread_precheck_options(name: std.Option<str>, stack_bytes: std.Option<u6
 /// Returns `.None` on `0`, Wasm, or overflow (including cold-cache 64 KiB-page hosts).
 @overflow(wrap)
 priv fn thread_resolve_stack_bytes(requested: std.Option<u64>) -> std.Option<u64> {
-    if std.os.target() is .Wasm { return .None }
+    if std.os.target() is .Wasm | .BareMetal { return .None }
     let raw = match requested {
         .None => WORKER_STACK_BYTES,
         .Some(0) => return .None,
@@ -456,7 +456,7 @@ pub fn thread_posix_create(
     stack_bytes: u64,
     parts_addr: u64,
 ) -> ThreadSpawnResult {
-    if std.os.target() is .Windows | .Wasm {
+    if std.os.target() is .Windows | .Wasm | .BareMetal {
         return ThreadSpawnResult { cb: 0, id: 0, errno: std.os.ENOTSUP }
     }
     let attr_mem = rt_alloc_host(THREAD_ATTR_BYTES)
@@ -561,7 +561,7 @@ pub fn thread_spawn_raw(
     name: std.Option<str>,
     stack_bytes: std.Option<u64>,
 ) -> ThreadSpawnResult {
-    if std.os.target() is .Wasm { return thread_spawn_failed(std.os.ENOTSUP) }
+    if std.os.target() is .Wasm | .BareMetal { return thread_spawn_failed(std.os.ENOTSUP) }
     if std.perf.steps() != 0 { return thread_spawn_failed(std.os.ENOTSUP) }
 
     let .Some(resolved_stack) = thread_resolve_stack_bytes(stack_bytes) else {
@@ -699,7 +699,7 @@ priv fn thread_worker_init(cb: u64) {
 /// indirectly through `POOL_HOOK_OFF`, without linking `PoolTasks` into `Threads`-only binaries.
 @overflow(wrap)
 priv fn thread_pool_exit() {
-    if std.os.target() is .Wasm { return }
+    if std.os.target() is .Wasm | .BareMetal { return }
     let page = std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_PAGE), .Acquire)
     if page == 0 { return }
     let fp = std.rt.atomic_load_at<u64>(page + POOL_HOOK_OFF, .Acquire)
@@ -852,7 +852,7 @@ pub fn thread_is_finished(cb: u64) -> bool {
 @cold
 @overflow(wrap)
 pub fn thread_join_reap(jparts_addr: u64) -> ThreadJoinReap {
-    if std.os.target() is .Wasm { return .JoinFailed }
+    if std.os.target() is .Wasm | .BareMetal { return .JoinFailed }
     let cb = rt_load_u64(jparts_addr, JOIN_PARTS_CB_OFF)
     let os_handle = rt_load_u64(cb, THREAD_OS_HANDLE_OFF)
     if std.os.target() is .Windows {
@@ -893,7 +893,7 @@ pub fn thread_join_reap(jparts_addr: u64) -> ThreadJoinReap {
 /// `(slot_addr, slot_align)` holding the initialized return value.
 @overflow(wrap)
 pub fn thread_join(jparts_addr: u64) -> (u64, u64) {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         rt_trap(TRAP_ASSERTION_FAILED, 0)
         return (0, 0)
     }

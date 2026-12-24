@@ -110,7 +110,7 @@ priv fn std.os.fstatat_cpath_raw(raw_dir: i32, p: RawCPath, mut st: std.sys.CSta
 }
 
 priv fn std.os.faccessat_cpath_raw(raw_dir: i32, p: RawCPath, mode: i32, flags: i32) -> bool fails { std.os.Errno } {
-    if std.os.target() is .Windows | .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     provide { std.os.FdAtSys } {
         let _ = retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.faccessat_cpath(raw_dir, p, mode, flags) })?
     }
@@ -132,28 +132,28 @@ priv fn std.os.linkat_cpath_raw(old_dir: i32, old_p: RawCPath, new_dir: i32, new
 }
 
 priv fn std.os.renameat_cpath_raw(old_dir: i32, old_p: RawCPath, new_dir: i32, new_p: RawCPath) fails { std.os.Errno } {
-    if std.os.target() is .Windows | .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     provide { std.os.FdAtSys } {
         let _ = retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.renameat_cpath(old_dir, old_p, new_dir, new_p) })?
     }
 }
 
 priv fn std.os.readlinkat_cpath_raw(raw_dir: i32, p: RawCPath, mut buf: [u8]) -> u64 fails { std.os.Errno } {
-    if std.os.target() is .Windows | .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     provide { std.os.FdAtSys } {
         retry_fdat_eintr<i64>(|| { try std.os.FdAtSys.readlinkat_cpath(raw_dir, p, mut buf) })?.to_u64()
     }
 }
 
 priv fn std.os.symlinkat_cpath_raw(target: RawCPath, raw_dir: i32, p: RawCPath) fails { std.os.Errno } {
-    if std.os.target() is .Windows | .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     provide { std.os.FdAtSys } {
         let _ = retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.symlinkat_cpath(target, raw_dir, p) })?
     }
 }
 
 priv fn std.os.utimensat_cpath_raw(raw_dir: i32, p: RawCPath, times: std.os.FileTimes, flags: i32) fails { std.os.Errno } {
-    if std.os.target() is .Windows | .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     provide { std.os.FdAtSys } {
         let _ = retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.utimensat_cpath(raw_dir, p, times, flags) })?
     }

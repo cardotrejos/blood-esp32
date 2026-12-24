@@ -38,6 +38,41 @@ LLVM toolchain with its `clang` and `llvm-ar` on `PATH`. The tested compiler is
 Set `BLOOD_CC` for the cross-build only. Start from a Blood package with a declared
 `ffi.symbols` list and scalar or byte-slice `@export` functions.
 
+The target has its own `std.os.Os.BareMetal` value (raw tag 4) and
+`@target(os: "baremetal")` mask. A Wasm-only import stays unavailable.
+The `std.os.Os` type is an exhaustive enum. Add an explicit `.BareMetal` case
+to exhaustive matches when updating packages from the four-variant release.
+
+### Build the compiler
+
+The v0.0.22 release compiler checks the exact shape of `std.os.Os`. Build an
+intermediate compiler with the five-variant validator against the original
+standard library, then use it to build this fork and seal its own standard library.
+The intermediate commit is for bootstrapping only. The final compiler and
+its standard library must be used together. The [Tinta build script](https://github.com/cardotrejos/tinta/blob/main/scripts/native.sh)
+performs the same steps on Apple Silicon. For a manual build, start in a full
+checkout of the `feat/xtensa-esp32s3` branch with a v0.0.22 seed on your path.
+
+```sh
+set -e
+work="$(mktemp -d)"
+seed="$(command -v blood)"
+mkdir -p "$work/bootstrap"
+git archive 466e3b784167cb89b1f1a7d9777ef8e4082597f4 | tar -xf - -C "$work/bootstrap"
+unset BLOOD_CC BLOOD_CPU
+export BLOOD_STD_STORE=0
+(cd "$work/bootstrap" && "$seed" build --dev blood.drive.main -o "$work/bridge")
+"$work/bridge" build --dev blood.drive.main -o "$work/blood"
+"$work/blood" build --std-store "$work/sysroot"
+export PATH="$work:$PATH" BLOOD_STD_STORE="$work/sysroot"
+```
+
+### Build a firmware library
+
+Change to a package such as [Tinta Engine](https://github.com/cardotrejos/tinta/tree/main/Engine)
+and set `ESP_CLANG_ROOT` to the directory containing Espressif LLVM's `bin/`.
+Create the output directory with `mkdir -p build`.
+
 ```sh
 BLOOD_CC="$ESP_CLANG_ROOT/bin/clang" PATH="$ESP_CLANG_ROOT/bin:$PATH" \
   blood build paper --target esp32s3 --emit staticlib \

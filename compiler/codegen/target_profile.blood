@@ -481,7 +481,7 @@ pub fn TargetProfile.test_bin_ext(p: TargetProfile) -> str {
 }
 
 /// The `std.os.Os` / `@target(os = ...)` tag bit index: `0` Linux (including Android), `1` Darwin
-/// (macOS and every Apple app destination), `2` Windows, `3` WASM. Android shares the Linux tag
+/// (macOS and every Apple app destination), `2` Windows, `3` WASM, `4` bare metal. Android shares the Linux tag
 /// (matching Apple's app platforms sharing the Darwin tag), so no new `Os` variant or mask bit is
 /// introduced. The match names every `TargetOsKind`, so a new OS states its tag instead of
 /// inheriting Darwin's.
@@ -493,7 +493,8 @@ pub fn TargetProfile.os_tag(p: TargetProfile) -> u8 {
         | .Tvos | .TvosSimulator | .VisionOs | .VisionOsSimulator
         | .WatchOs | .WatchOsSimulator => 1,
         .Windows => 2,
-        .Wasi | .Unknown | .BareMetal => 3,
+        .Wasi | .Unknown => 3,
+        .BareMetal => 4,
     }
 }
 
@@ -950,7 +951,7 @@ pub fn compiler.target_ptr_width(t: LlvmTarget) -> PtrWidth {
     target_profile(t).ptr_width
 }
 
-/// `std.os.Os`'s tag for `t`: `0` Linux, `1` macOS, `2` Windows, `3` WASM.
+/// `std.os.Os`'s tag for `t`: `0` Linux, `1` macOS, `2` Windows, `3` WASM, `4` bare metal.
 @budget(max_heap_allocs: 0)
 pub fn target_os_tag(t: LlvmTarget) -> u8 {
     target_profile(t).os_tag()

@@ -1542,7 +1542,7 @@ pub fn std.bytes.Bytes.read_from_fd_upto(mut b: std.bytes.Bytes, fd: std.os.Fd, 
 /// Validates POSIX target support and `u64` length overflow, then reserves `probe` spare bytes
 /// past `b.len` without zero-filling for a datagram receive, returning the prior length.
 priv fn std.bytes.Bytes.reserve_recv_spare(mut b: std.bytes.Bytes, probe: u64) -> u64 fails { std.os.Errno } {
-    if std.os.target() is .Windows | .Wasm {
+    if std.os.target() is .Windows | .Wasm | .BareMetal {
         fail std.os.Errno { code: std.os.ENOSYS }
     };
     let start: u64 = b.len;
@@ -3226,7 +3226,7 @@ pub fn std.Vec.read_from_fd_upto(mut v: Vec<u8>, fd: std.os.Fd, max_bytes: u64) 
 /// any other error leaves `v` unchanged. POSIX only: fails `ENOSYS` before reserving on Windows and
 /// WASM (see [[std.os.recv_from_slice]]).
 pub fn std.Vec.recv_from_fd(mut v: Vec<u8>, fd: std.os.Fd, probe: u64) -> std.sys.DatagramInfo needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() == 2u8 || std.os.target_os() == 3u8 {
+    if std.os.target_os() == 2u8 || std.os.target_os() >= 3u8 {
         fail std.os.Errno { code: std.os.ENOSYS }
     };
     let start: u64 = v.items.len();

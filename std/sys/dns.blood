@@ -63,7 +63,7 @@ priv fn dns_eai_for_os(os: std.os.Os) -> DnsEaiConsts {
             system: -11,
             overflow: -12,
         },
-        .MacOs | .Wasm => DnsEaiConsts {
+        .MacOs | .Wasm | .BareMetal => DnsEaiConsts {
             badflags: 3,
             noname: 8,
             again: 2,
@@ -363,7 +363,7 @@ priv fn collect_addrinfo(head_addr: u64, layout: std.sys.AddrInfoLayout) -> Vec<
 }
 
 priv fn dns_enter_blocking() -> std.rt.BlockToken {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         std.rt.block_token_none()
     } else {
         std.rt.enter_blocking(std.rt.BlockKind.Syscall)

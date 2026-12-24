@@ -60,7 +60,7 @@ priv fn std.sigpipe_ignore_permanent() {
     if std.os.target() is .Windows {
         return ()
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return ()
     };
     let tbl: u64 = sig_table_get();
@@ -83,7 +83,7 @@ pub fn std.sys.ignore_sigpipe_scoped() -> std.sys.SigpipeGuard needs { std.sys.P
     if std.os.target() is .Windows {
         return std.sys.SigpipeGuard { active: false, is_owned: false }
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return std.sys.SigpipeGuard { active: false, is_owned: false }
     };
     let tbl: u64 = sig_table_get();
@@ -161,7 +161,7 @@ pub fn std.sys.SigpipeGuard.restore(move g: std.sys.SigpipeGuard) needs { std.sy
     if std.os.target() is .Windows {
         return ()
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return ()
     };
     let tbl: u64 = sig_table_get();
