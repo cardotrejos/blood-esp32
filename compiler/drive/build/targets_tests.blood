@@ -878,8 +878,14 @@ test "K2 build targets admit wasm, Apple app, library, header, IR and state flag
     for ok in ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "linux-x64", "linux-arm64"] {
         assert qv2_link_refusal(.StaticLib, ok, Option.None) is Option.None
     }
+    for xtensa in ["esp32s3", "xtensa-esp-unknown-elf"] {
+        assert qv2_link_refusal(.StaticLib, xtensa, .Some("app.h")) is .None
+        assert qv2_link_refusal(.Executable, xtensa, .None) is .Some(why) && why.contains("ESP-IDF")
+        assert qv2_link_refusal(.CDylib, xtensa, .None) is .Some(_)
+        assert qv2_link_refusal(.Dylib, xtensa, .None) is .Some(_)
+    }
     let win_rule = qv2_link_refusal(.StaticLib, "windows-x64", Option.None)
-    assert win_rule is Option.Some(why) && why == "--staticlib is supported for arm64 Apple and Linux ELF targets only; 'windows-x64' is not supported"
+    assert win_rule is Option.Some(why) && why == "--staticlib is supported for arm64 Apple, Linux ELF and ESP32-S3 targets only; 'windows-x64' is not supported"
     assert qv2_link_refusal(.StaticLib, "wasm32-unknown-unknown", Option.None) is Option.Some(_)
     assert qv2_link_refusal(.StaticLib, "macos-x64", Option.None) is Option.Some(_)
     assert qv2_link_refusal(.CDylib, "x86_64-unknown-linux-gnu", Option.Some("app.h")) is Option.None

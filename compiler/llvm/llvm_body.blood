@@ -42,6 +42,9 @@ pub fn rt_cell_global_for(mode: RtMode, target: LlvmTarget, s: RtSingleton) -> s
     let tl = rt_singleton_tls_word(mode, target, row.tls)
     let head = "${row.sym} = "
     let bytes = if mode is RtMode.Shared && s is RtSingleton.Tls { std.rt.TLS_LEGACY_BYTES } else { row.bytes }
+    if target is .XtensaEsp32s3 && row.tls {
+        return "${rt_global_decl_for(mode, target, row.sym, "[${bytes} x i8]", .Tls, row.align)}\n"
+    }
     let tail = "global [${bytes} x i8]"
     if mode is RtMode.Shared || target_is_wasm(target) {
         "${head}external ${tl}${tail}, align ${row.align}\n"

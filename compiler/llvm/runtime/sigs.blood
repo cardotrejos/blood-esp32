@@ -382,11 +382,17 @@ priv const DECL_BSWAP_V4I32: str = "declare <4 x i32> @llvm.bswap.v4i32(<4 x i32
 /// (`objc_try.blood`) and mask-only export wrappers.
 priv const DECL_OBJC_PERSONALITY: str = "declare i32 @__objc_personality_v0(...)"
 
-priv const UNIT_ATTR_BODY: str = "\"frame-pointer\"=\"non-leaf\" \"less-precise-fpmad\"=\"false\" \"no-infs-fp-math\"=\"false\" \"no-nans-fp-math\"=\"false\" \"unsafe-fp-math\"=\"false\""
+/// Windowed Xtensa passes its sixth register argument in A7. Espressif LLVM
+/// 22.1.4 can overwrite that argument with the frame pointer before saving it.
+priv fn unit_frame_pointer(target: LlvmTarget) -> str {
+    if target is .XtensaEsp32s3 { "none" } else { "non-leaf" }
+}
+
+priv const UNIT_ATTR_BODY: str = "\"less-precise-fpmad\"=\"false\" \"no-infs-fp-math\"=\"false\" \"no-nans-fp-math\"=\"false\" \"unsafe-fp-math\"=\"false\""
 priv const UNIT_ATTR_TRAP: str = "attributes #1 = { cold noreturn nounwind }\n"
 
-priv fn format_unit_attrs(u: UnitUnwind, suffix: str) -> str {
-    "attributes #0 = { ${unit_unwind_words(u)} ${UNIT_ATTR_BODY}${suffix} }\n${UNIT_ATTR_TRAP}"
+priv fn format_unit_attrs(u: UnitUnwind, suffix: str, fp: str = "non-leaf") -> str {
+    "attributes #0 = { ${unit_unwind_words(u)} \"frame-pointer\"=\"${fp}\" ${UNIT_ATTR_BODY}${suffix} }\n${UNIT_ATTR_TRAP}"
 }
 
 /// The attribute record every function carries. `uwtable` is emitted on Windows (required for
@@ -503,8 +509,9 @@ pub fn unit_stack_probe_attrs(target: LlvmTarget) -> str {
 pub fn unit_attrs_for(u: UnitUnwind, target: LlvmTarget, attrs: TargetCpuAttrs) -> str {
     let probe = unit_stack_probe_attrs(target)
     let suffix = target_cpu_attr_suffix(attrs)
-    if probe == "" && suffix == "" { return unit_attrs(u) }
-    format_unit_attrs(u, "${probe}${suffix}")
+    let fp = unit_frame_pointer(target)
+    if probe == "" && suffix == "" && fp == "non-leaf" { return unit_attrs(u) }
+    format_unit_attrs(u, "${probe}${suffix}", fp)
 }
 
 /// Target-specific `setjmp` / `longjmp` ABI facts (single source of truth):
@@ -912,7 +919,15 @@ pub fn rt_global_decl_for(mode: RtMode, target: LlvmTarget, sym: str, ty: str, s
     let binding = if storage is .Tls && target_profile(target).obj_format is .Elf && vis == "hidden " {
         "dso_local "
     } else { vis }
-    rt_global_line(mode, target, sym, "external ${binding}", ty, storage, "", align)
+    let line = rt_global_line(mode, target, sym, "external ${binding}", ty, storage, "", align)
+    // Espressif LLVM 22.1.4 emits R_XTENSA_TLS_TPOFF but leaves an external
+    // thread-local as STT_NOTYPE. GNU ld then rejects its STT_TLS definition.
+    // Only compiler-owned runtime names reach module assembly.
+    if target is .XtensaEsp32s3 && storage is .Tls &&
+        (rt_tls_sym(sym) || sym == rt_singleton(.Tls).sym || sym == rt_singleton(.Tid).sym) {
+        line.push("\nmodule asm \".type ${sym[1..]},@tls_object\"")
+    }
+    line
 }
 
 /// [[rt_global_decl_for]] at the Linux ELF default for target-unaware callers.

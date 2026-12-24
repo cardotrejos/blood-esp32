@@ -1,6 +1,7 @@
 /// Target-neutral freestanding 32-bit LLVM IR runtime emitter (`rt.ll`).
 ///
-/// Emits a zero-import, zero-libc runtime unit: a 16-byte-granularity boundary-tag segregated-fit
+/// The ESP-IDF entry uses the platform allocator and the native exception path.
+/// The WebAssembly entry emits a zero-import, zero-libc runtime unit: a 16-byte-granularity boundary-tag segregated-fit
 /// allocator (splitting, bidirectional coalescing, and top-block growth) parameterized by a
 /// `FreestandingPageSource`, host exports (`blood_alloc`, `blood_free`, `__blood_last_trap_ptr`),
 /// structured `@__blood_last_trap` diagnostics ending in `@llvm.trap()` (no `@fflush(null)` calls),
@@ -107,7 +108,7 @@ priv fn freestanding_rt_ir(rt: RtInput, target: LlvmTarget, pages: FreestandingP
 }
 
 /// ESP-IDF owns the allocator, memory primitives and task-local storage.
-/// Import the four functions used by the shared 32-bit runtime. Defining even a hidden
+/// Import the functions used by the shared 32-bit runtime. Defining even a hidden
 /// malloc or memcpy here would interpose on every other component in the final ELF.
 priv fn esp32s3_rt_ir(rt: RtInput) -> str fails { BodyGap } {
     if !(rt.mode is .Library) { fail BodyGap { reason: "ESP32-S3 requires a static library" } }
@@ -117,22 +118,24 @@ priv fn esp32s3_rt_ir(rt: RtInput) -> str fails { BodyGap } {
     out.push("target datalayout = \"${shard_layout(target)}\"\ntarget triple = \"${target_profile(target).triple()}\"\n\n")
     push_freestanding_core_intrinsics(mut out)
     out.push("declare noalias ptr @malloc(i32)\ndeclare void @free(ptr)\n")
-    out.push("declare i32 @posix_memalign(ptr, i32, i32)\ndeclare i32 @strlen(ptr)\n")
+    out.push("declare i32 @posix_memalign(ptr, i32, i32)\n")
+    out.push("declare void @_exit(i32) noreturn\n")
     push_freestanding_state(mut out, target, rt.mode, link, rt.arena_capacity_bytes, .Tracked, .OnDemand)
     push_freestanding_body(mut out, rt, target, link, .Tracked)
     out
 }
 
 priv fn push_freestanding_body(mut out: str, rt: RtInput, target: LlvmTarget, link: str, frame: FreestandingExportFrame) {
-    let mode = rt.mode
     push_state_helpers(mut out, link, state_cells(), StateHelperOptions { with_set: true, process: false, attach_arena: false }, target)
     out.push("\n")
-    push_freestanding_traps_and_fail(mut out, link, RtTrapOptions { unchecked: rt.unchecked_bounds, library: false, ignore_site: false })
+    let opts = RtTrapOptions { unchecked: rt.unchecked_bounds, library: false, ignore_site: false }
+    if target is .XtensaEsp32s3 { push_esp32s3_traps(mut out, link, opts) }
+    else { push_freestanding_traps_and_fail(mut out, link, opts) }
     let arena_release = emit_rt_arena_release_decl(mut out, rt)
     push_freestanding_cell_and_arena(mut out, target, link, rt.mode, frame, arena_release)
     push_freestanding_unwind_and_jobs(mut out, link)
     let suffix = target_cpu_attr_suffix(rt.target_attrs)
-    out.push("\nattributes #0 = { nounwind \"no-builtins\" \"frame-pointer\"=\"non-leaf\" \"less-precise-fpmad\"=\"false\" \"no-infs-fp-math\"=\"false\" \"no-nans-fp-math\"=\"false\" \"unsafe-fp-math\"=\"false\"${suffix} }\nattributes #1 = { cold noreturn nounwind \"no-builtins\" }\n")
+    out.push("\nattributes #0 = { nounwind \"no-builtins\" \"frame-pointer\"=\"${unit_frame_pointer(target)}\" \"less-precise-fpmad\"=\"false\" \"no-infs-fp-math\"=\"false\" \"no-nans-fp-math\"=\"false\" \"unsafe-fp-math\"=\"false\"${suffix} }\nattributes #1 = { cold noreturn nounwind \"no-builtins\" }\n")
 }
 
 /// Target-neutral integer intrinsic declarations shared by the freestanding runtime and WASI
@@ -673,6 +676,28 @@ priv fn push_freestanding_rtsys_stubs(mut out: str, link: str) {
     out.push("define ${link}i32 @sched_getaffinity(i32 %pid, i64 %bytes, i64 %mask) #0 {\nentry:\n  ret i32 -1\n}\n\n")
 }
 
+/// An ESP-IDF panic terminates the task. Keep a debugger-visible code and site,
+/// then trap at the actual fault. There is no VM to catch and resume this call.
+priv fn push_esp32s3_traps(mut out: str, link: str, opts: RtTrapOptions) {
+    out.push("define ${link}void @__blood_blame(ptr %party, ptr %fn_name, i32 %expr_id) cold noinline #0 {\nentry:\n  ret void\n}\n\n")
+    push_rt_trap(mut out, link, opts)
+    let names = trap_names()
+    let stop = "  call void @llvm.trap()\n  unreachable\n}\n"
+    let attrs = "cold noreturn noinline #0 {\nentry:\n"
+    for i in 0..names.len() {
+        let sym = "@__blood_trap_${names[i]}"
+        let code = "  store volatile i32 ${i + 1}, ptr @__blood_last_trap, align 4\n"
+        out.push("define ${link}void ${sym}(ptr %site) ${attrs}${code}")
+        out.push("  %p = getelementptr inbounds { i32, i32, ptr, i32 }, ptr @__blood_last_trap, i32 0, i32 2\n  store volatile ptr %site, ptr %p, align 4\n$stop")
+        out.push("define ${link}void ${sym}_id(i32 %fn_id, i32 %expr_id) ${attrs}${code}")
+        out.push("  %e = getelementptr inbounds { i32, i32, ptr, i32 }, ptr @__blood_last_trap, i32 0, i32 1\n  store volatile i32 %expr_id, ptr %e, align 4\n")
+        out.push("  %f = getelementptr inbounds { i32, i32, ptr, i32 }, ptr @__blood_last_trap, i32 0, i32 3\n  store volatile i32 %fn_id, ptr %f, align 4\n$stop")
+    }
+    out.push("define ${link}void @__blood_fail_report() ${attrs}  store volatile i32 255, ptr @__blood_last_trap, align 4\n$stop")
+    out.push("define ${link}void @__blood_trap_overflow_among(ptr %sites, i32 %n) ${attrs}  call void @__blood_trap_integer_overflow(ptr @.rt_site) #1\n  unreachable\n}\n")
+    out.push("define ${link}void @__blood_trap_bounds(ptr %site, i64 %index, i64 %len) ${attrs}  call void @__blood_trap_bounds_check(ptr %site) #1\n  unreachable\n}\n")
+}
+
 priv fn push_freestanding_traps_and_fail(mut out: str, link: str, trap_opts: RtTrapOptions) {
     out.push("define ${link}void @__blood_blame(ptr %party, ptr %fn_name, i32 %expr_id) cold noinline #0 {\nentry:\n  ret void\n}\n\n")
     push_ir_fn(mut out, "define private void @__blood_wasm_record_trap_id(i32 %kind, i32 %fn_id, i32 %expr_id) #1", [
@@ -792,7 +817,7 @@ priv fn push_freestanding_cell_and_arena(mut out: str, target: LlvmTarget, link:
         ("free_stack", ["call void @free(ptr %f_heap)", "store ptr null, ptr %tls_head, align 4", "store i64 0, ptr %tls_cap, align 8", "br label %clear"]),
         ("clear", ["store i1 false, ptr %tls_cloning, align 1", "ret void"]),
     ])
-    push_freestanding_reset_clone_stack(mut out, FreestandingCloneFree.Indirect)
+    if target_is_wasm(target) { push_freestanding_reset_clone_stack(mut out, FreestandingCloneFree.Indirect) }
     push_ir_fn(mut out, "define ${link}void @__blood_cell_drop(ptr %slot, ptr %dispose) alwaysinline #0", [
         ("entry", ["%crec = alloca [3 x i64], align 8", "%h = load ptr, ptr %slot, align 4", "%null = icmp eq ptr %h, null", "br i1 %null, label %done, label %free"]),
         ("free", ["%ha32 = ptrtoint ptr %h to i32", "%ha64 = zext i32 %ha32 to i64", "%cr0 = insertvalue [3 x i64] zeroinitializer, i64 %ha64, 0", "store [3 x i64] %cr0, ptr %crec, align 8", "call void @__blood_schedule_drop(ptr nonnull %crec, ptr %dispose)", "br label %done"]),
