@@ -304,6 +304,9 @@ pub fn item_target_mask(c: Ctx, attrs: Vec<blood.SurfaceAttr>) -> (u8, Vec<blood
             let Option.Some(val) = target_os_expr(c, arg) else { fail bad }
             let blood.SurfaceExprKind.Lit { spelling } = c.s.exprs[val.index()].kind else { fail bad }
             let word = attr_text(spelling, a.span)?
+            // The seed's std.os.Os cannot yet name the fifth row. Preserve the new
+            // bit when loading sources for the final compiler and its standard library.
+            if word == "baremetal" { these = these | 16u8; continue }
             let bit: u8 = for row in blood.TARGET_OS_WORDS {
                 if row.word == word { break row.bit }
             } else { fail bad }

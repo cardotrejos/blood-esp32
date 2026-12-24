@@ -96,7 +96,7 @@ pub const TARGET_OS_WORDS: [TargetOsWord; 4] = [
 ]
 
 /// The largest written `@target` mask: the OR of every named OS bit. `255` is the all-OS sentinel.
-pub const TARGET_OS_MASK: u8 = TARGET_OS_WORDS[0].bit | TARGET_OS_WORDS[1].bit | TARGET_OS_WORDS[2].bit | TARGET_OS_WORDS[3].bit
+pub const TARGET_OS_MASK: u8 = TARGET_OS_WORDS[0].bit | TARGET_OS_WORDS[1].bit | TARGET_OS_WORDS[2].bit | TARGET_OS_WORDS[3].bit | 16u8
 
 pub struct DefOpSig {
     name: str
