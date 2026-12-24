@@ -263,6 +263,9 @@ pub fn qv2_link_refusal(kind: blood.drive_core.LinkKind, target: str, emit_heade
         return .Some(why)
     }
     let parsed_opt = (try blood.drive_core.Target.parse_or_host(target)).ok()
+    if parsed_opt is .Some(pt) && pt.arch() is .Xtensa && !blood.drive_core.link_is_archive(kind) {
+        return .Some("ESP32-S3 builds a static archive for ESP-IDF. Pass --emit staticlib.")
+    }
     if parsed_opt is .Some(pt) && blood.drive_core.link_is_apple_app(pt) && !blood.drive_core.link_is_archive(kind) {
         return .Some("Apple app targets build static archives only: pass --staticlib")
     }
@@ -270,11 +273,11 @@ pub fn qv2_link_refusal(kind: blood.drive_core.LinkKind, target: str, emit_heade
         let archive_shown = if target != "" { target.clone() } else { blood.drive_core.host_target_triple() }
         match parsed_opt {
             .Some(at) => {
-                if blood.drive_core.link_is_linux_elf(at) {
+                if blood.drive_core.link_is_linux_elf(at) || at.arch() is .Xtensa {
                     return .None
                 }
                 if !blood.drive_core.link_is_apple(at) {
-                    return .Some("--staticlib is supported for arm64 Apple and Linux ELF targets only; '$archive_shown' is not supported")
+                    return .Some("--staticlib is supported for arm64 Apple, Linux ELF and ESP32-S3 targets only; '$archive_shown' is not supported")
                 }
                 if !blood.drive_core.link_is_apple_arm64(at) {
                     return .Some("--staticlib supports Blood's arm64 Apple slices only (macos-arm64, ios-arm64, ios-sim-arm64, maccatalyst-arm64, tvos-arm64, tvos-sim-arm64, visionos-arm64, visionos-sim-arm64, watchos-arm64, watchos-sim-arm64); '$archive_shown' is not one of them")

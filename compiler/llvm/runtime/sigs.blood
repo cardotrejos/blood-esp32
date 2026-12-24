@@ -480,7 +480,7 @@ priv const STACK_PROBE_NATIVE_ATTRS: str = " \"probe-stack\"=\"inline-asm\"${STA
 
 /// Stack-probe and frame-size-warning attributes appended to `attributes #0` for `target`.
 /// Both native branches include `"warn-stack-size"` derived from [[MAX_STACK_FRAME_BYTES]].
-/// - WebAssembly has no hardware guard page, so nothing is emitted.
+/// - WebAssembly and ESP32-S3 lack host guard pages and use no probe.
 /// - COFF targets emit `"stack-probe-size"="4096"` (plus `"warn-stack-size"`), omitting
 ///   `"probe-stack"="inline-asm"` so LLVM emits its native COFF stack probe (`__chkstk`; LLVM 23
 ///   lowers `"probe-stack"="inline-asm"` on `x86_64-pc-windows-msvc` as a call to a literal
@@ -492,7 +492,7 @@ priv const STACK_PROBE_NATIVE_ATTRS: str = " \"probe-stack\"=\"inline-asm\"${STA
 ///   SP rounding on non-entry `alloca`s under `inline-asm` probing. Upstream non-Windows AArch64
 ///   inline probing requires LLVM 18+.
 pub fn unit_stack_probe_attrs(target: LlvmTarget) -> str {
-    if target_is_wasm(target) { "" }
+    if target_is_wasm(target) || target_is_freestanding(target) { "" }
     else if target_is_coff(target) { STACK_PROBE_WIN_ATTRS }
     else { STACK_PROBE_NATIVE_ATTRS }
 }
@@ -783,6 +783,7 @@ pub enum UnitRtKind { NamedType, RuntimeFn, ExternalGlobal }
 /// ELF `.so` with initial-exec TLS needs static TLS space the loader may not have left. COFF
 /// and Wasm stay plain `thread_local` (COFF has no initial-exec model, Wasm is single-threaded).
 pub fn rt_tls_model(mode: RtMode, target: LlvmTarget) -> str {
+    if target is .XtensaEsp32s3 { return "thread_local(localexec)" }
     if target_is_coff(target) || target_is_wasm(target) { return "thread_local" }
     match mode {
         RtMode.Program | RtMode.HostExport => "thread_local(initialexec)"
