@@ -77,7 +77,7 @@ pub fn std.sys.run_bytes(cmd: std.sys.Command, limit: u64) -> std.sys.BytesOutpu
     if std.os.target() is .Windows {
         return win_run_child_bytes(cmd, limit)?
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, cmd.program)
     } else {
         provide { std.os.Libc, std.sys.ProcSys } { run_child_bytes(cmd, limit)? }
@@ -494,7 +494,7 @@ priv fn abandon_window(mut active: Vec<std.sys.BatchSlot>) needs { std.os.Libc, 
 /// (`EINVAL`, `EBADF`) fails as the `waitpid` it is: no error re-enters as an `Exit`.
 priv fn poll_exit(pid: std.sys.SpawnPid) -> Option<std.sys.Exit> needs { std.sys.ProcSys } fails { std.sys.IoError } {
     if std.os.target() is .Windows { return Option.Some(std.sys.Exit.Unknown) };
-    if std.os.target() is .Wasm { return Option.Some(std.sys.Exit.Unknown) };
+    if std.os.target() is .Wasm | .BareMetal { return Option.Some(std.sys.Exit.Unknown) };
     let st: std.sys.SpawnStatus = std.sys.SpawnStatus { value: 0 };
     loop {
         let got: std.os.Attempt<i32> = try {
@@ -530,7 +530,7 @@ priv fn poll_exit(pid: std.sys.SpawnPid) -> Option<std.sys.Exit> needs { std.sys
 /// opened.
 priv fn open_stream_file_notrunc(mut ends: std.sys.PipeEnds, s: std.sys.Stream) -> bool needs { std.os.Libc } fails { std.sys.IoError } {
     if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, "") };
-    if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, "") };
+    if std.os.target() is .Wasm | .BareMetal { fail std.sys.io_of(std.os.ENOSYS, "") };
     match s {
         std.sys.Stream.File { path, append } => {
             let append_flag: i32 = if append { std.os.O_APPEND } else { 0i32 };
@@ -561,7 +561,7 @@ priv fn open_stream_file_notrunc(mut ends: std.sys.PipeEnds, s: std.sys.Stream) 
 /// terminals untouched to match POSIX `O_TRUNC` / `O_APPEND` semantics.
 priv fn truncate_regular_stream(ends: std.sys.PipeEnds, s: std.sys.Stream) needs { std.os.Libc } fails { std.sys.IoError } {
     if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, "") };
-    if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, "") };
+    if std.os.target() is .Wasm | .BareMetal { fail std.sys.io_of(std.os.ENOSYS, "") };
     let raw: i32 = raw_of(ends.write);
     if raw < 0 { return };
     if s is std.sys.Stream.File { path, append } && !append {
@@ -588,7 +588,7 @@ priv fn truncate_regular_stream(ends: std.sys.PipeEnds, s: std.sys.Stream) needs
 /// path. Every failure leaves `child` owning what it opened, for `abandon`.
 priv fn spawn_child(mut child: std.sys.Child, cmd: std.sys.Command, stdin_mode: SpawnStdin, group: SpawnGroup) needs { std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
     if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, cmd.program) };
-    if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, cmd.program) };
+    if std.os.target() is .Wasm | .BareMetal { fail std.sys.io_of(std.os.ENOSYS, cmd.program) };
     let share_file: bool = is_file(cmd.stdout) && cmd.stdout.eq(cmd.stderr);
     let opened_out: bool = if is_file(cmd.stdout) && raw_of(child.out.write) < 0 {
         open_stream_file_notrunc(mut child.out, cmd.stdout)?
@@ -687,7 +687,7 @@ priv fn spawn_child(mut child: std.sys.Child, cmd: std.sys.Command, stdin_mode: 
 /// table stays locked across the spawn, so no watcher or guard opens or closes in between.
 priv fn spawn_in(mut pid: std.sys.SpawnPid, path: str, actions: std.sys.SpawnActions, group: SpawnGroup, argv: Vec<str>, envp: Vec<str>) -> i32 needs { std.sys.ProcSys } {
     if std.os.target() is .Windows { return std.os.ENOSYS };
-    if std.os.target() is .Wasm { return std.os.ENOSYS };
+    if std.os.target() is .Wasm | .BareMetal { return std.os.ENOSYS };
     let acts: Option<std.sys.SpawnActions> = Option.Some(actions);
     let held: std.sys.WatchedSpawn = std.sys.WatchedSpawn.hold();
     defer std.sys.WatchedSpawn.release(move held);
@@ -746,7 +746,7 @@ priv fn thread_mask() -> std.sys.SigSet needs { std.sys.ProcSys } {
     let none: std.sys.SigSet = std.sys.SigSet { words: [0; 16] };
     let now: std.sys.SigSet = std.sys.SigSet { words: [0; 16] };
     if std.os.target() is .Windows { return now };
-    if std.os.target() is .Wasm { return now };
+    if std.os.target() is .Wasm | .BareMetal { return now };
     let _ = std.sys.ProcSys.sigmask(std.sys.SIG_BLOCK, mut none, mut now);
     now
 }
@@ -756,7 +756,7 @@ priv fn thread_mask() -> std.sys.SigSet needs { std.sys.ProcSys } {
 /// signal found no group: signalling an unreaped leader again can hit a pid the host recycled.
 priv fn kill_tree(pid: std.sys.SpawnPid, grouped: bool) needs { std.sys.ProcSys } {
     if std.os.target() is .Windows { return };
-    if std.os.target() is .Wasm { return };
+    if std.os.target() is .Wasm | .BareMetal { return };
     if pid.value <= 0 { return };
     if grouped && std.sys.ProcSys.kill(0 - pid.value, std.sys.SIGKILL) == 0 { return };
     let _ = std.sys.ProcSys.kill(pid.value, std.sys.SIGKILL);
@@ -770,7 +770,7 @@ priv fn reaped_phase(pid: std.sys.SpawnPid, grouped: bool, exit: std.sys.Exit) -
     let pgid: std.Option<i32> = if grouped
         && pid.value > 0
         && !(exit is std.sys.Exit.Unknown)
-        && !(std.os.target() is .Windows | .Wasm)
+        && !(std.os.target() is .Windows | .Wasm | .BareMetal)
     {
         let alive: bool = try {
             let _ = std.sys.ProcSys.send_signal(0 - pid.value, 0)?
@@ -792,7 +792,7 @@ priv fn kill_child_phase(mut child: std.sys.Child) needs { std.sys.ProcSys } {
     match child.phase {
         std.sys.ChildPhase.Spawned { pid } => kill_tree(pid, child.grouped),
         std.sys.ChildPhase.Reaped { exit, pgid } => {
-            if pgid is std.Option.Some { value: pg } && pg > 0 && !(std.os.target() is .Windows | .Wasm) {
+            if pgid is std.Option.Some { value: pg } && pg > 0 && !(std.os.target() is .Windows | .Wasm | .BareMetal) {
                 let _ = std.sys.ProcSys.kill(0 - pg, std.sys.SIGKILL)
                 child.phase = std.sys.ChildPhase.Reaped { exit, pgid: std.Option.None }
             }
@@ -805,7 +805,7 @@ priv fn kill_child_phase(mut child: std.sys.Child) needs { std.sys.ProcSys } {
 /// run's pipe, `Null` opens `/dev/null`, `File` opens its path, and `Inherit` leaves `fd` alone.
 priv fn stream_action(mut child: std.sys.Child, stream: std.sys.Stream, fd: i32) -> i32 needs { std.sys.ProcSys } {
     if std.os.target() is .Windows { return std.os.ENOSYS };
-    if std.os.target() is .Wasm { return std.os.ENOSYS };
+    if std.os.target() is .Wasm | .BareMetal { return std.os.ENOSYS };
     match stream {
         std.sys.Stream.Capture {} => {
             let end: std.sys.PipeEnd = if fd == 1 { child.out.write } else { child.err.write };
@@ -852,7 +852,7 @@ priv const F_DUPFD_CLOEXEC: i32 = if std.os.linux() { 1030 } else { 67 };
 /// `fcntl` is retried.
 priv fn lift_above_stdio(raw: i32) -> i32 needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } };
-    if std.os.target() is .Wasm { fail std.os.Errno { code: std.os.ENOSYS } };
+    if std.os.target() is .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } };
     if raw >= 3 { return raw };
     let moved: i32 = loop {
         let got: std.os.Attempt<i32> = try {
@@ -878,7 +878,7 @@ priv fn lift_above_stdio(raw: i32) -> i32 needs { std.os.Libc } fails { std.os.E
 /// run fails naming `program`.
 priv fn pipe_into(mut ends: std.sys.PipeEnds, program: str) needs { std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
     if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, program) };
-    if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, program) };
+    if std.os.target() is .Wasm | .BareMetal { fail std.sys.io_of(std.os.ENOSYS, program) };
     let pair: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 };
     let err: Option<std.os.Errno> = try {
         if std.os.linux() {
@@ -915,7 +915,7 @@ priv fn end_of(raw: i32) -> std.sys.PipeEnd {
 /// `EINTR`. No-op on Windows (where `win_fd_table` handles are created non-inheritable) and WASM.
 pub fn std.sys.close_on_exec(raw: i32) needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Windows { return };
-    if std.os.target() is .Wasm { return };
+    if std.os.target() is .Wasm | .BareMetal { return };
     loop {
         let got: std.os.Attempt<i32> = try {
             std.os.Attempt.Done { value: std.os.Libc.fcntl(raw, std.os.F_SETFD, std.os.FD_CLOEXEC)? }

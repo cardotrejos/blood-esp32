@@ -4,6 +4,31 @@
 /// aborts the process, so the sink names no `@free` at all.
 namespace compiler;
 
+test "ESP32-S3 library uses ESP-IDF libc and GNU-compatible local-exec TLS" {
+    let rt = RtInput { target: "xtensa-esp-unknown-elf", arena_capacity_bytes: 0, unchecked_bounds: false, mode: .Library }
+    let ir = unit_rt_ir(rt)?
+    assert ir.contains("target triple = \"xtensa-esp-unknown-elf\"")
+    assert ir.contains("\"frame-pointer\"=\"none\"")
+    let xt = unit_attrs_for(.None, .XtensaEsp32s3, TargetCpuAttrs {})
+    assert xt.contains("\"frame-pointer\"=\"none\"") && !xt.contains("probe-stack")
+    assert unit_attrs_for(.None, .Wasm32Unknown, TargetCpuAttrs {}) == UNIT_ATTRS
+    assert ir.contains("declare noalias ptr @malloc(i32)")
+    assert ir.contains("declare void @free(ptr)")
+    assert ir.contains("declare void @_exit(i32) noreturn")
+    assert !ir.contains("@llvm.wasm.") && !ir.contains("@__wasi_") && !ir.contains("@__blood_wasm_")
+    assert ir.contains("call void @llvm.trap()")
+    assert !ir.contains("define hidden ptr @malloc") && !ir.contains("define hidden ptr @memcpy")
+    let decl = rt_cell_global_for(.Library, .XtensaEsp32s3, .Tls)
+    assert decl.contains("thread_local(localexec)")
+    assert decl.contains("module asm \".type __blood_rt_tls,@tls_object\"")
+    assert !rt_cell_global_for(.Library, .XtensaEsp32s3, .Root).contains("module asm")
+    assert !rt_cell_global(.Library, .Tls).contains("module asm")
+    let arena = rt_global_decl_for(.Library, .XtensaEsp32s3, "@__blood_arena_base", "ptr", .Tls, 8)
+    assert arena.contains("module asm \".type __blood_arena_base,@tls_object\"")
+    let exe = RtInput { mode: .Program, ..rt }
+    assert try { let _ = unit_rt_ir(exe)?; false } catch { BodyGap { .. } => true }
+}
+
 test "host runtime owns public state and export recovery while keeping its private drop stack" {
     let rt = test_rt_input()
     rt.mode = RtMode.HostExport
@@ -1231,4 +1256,3 @@ test "shared glue def hash and same-text compare match the rendered definition w
     let diff_body = IrGlueDef { body: "", ..weak.clone() }
     assert !ir_glue_same_text(weak, diff_body) && ir_glue_text(weak) != ir_glue_text(diff_body)
 }
-

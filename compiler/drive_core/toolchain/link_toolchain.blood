@@ -686,7 +686,7 @@ priv fn wasm_ld_upgrade_hint(cc_prog: str, os: std.os.Os, lld_major: Option<u64>
     let ver = HOST_LLVM_MAX_MAJOR
     let how = match os {
         .MacOs => "Install LLVM $ver via `brew install lld@$ver` (or `brew install lld`)"
-        .Linux | .Wasm => "Install `lld-$ver` (e.g. `sudo apt install lld-$ver` on Debian/Ubuntu or `sudo dnf install lld` on Fedora)"
+        .Linux | .Wasm | .BareMetal => "Install `lld-$ver` (e.g. `sudo apt install lld-$ver` on Debian/Ubuntu or `sudo dnf install lld` on Fedora)"
         .Windows => "Install LLVM $ver via `winget install LLVM.LLVM` or `scoop install llvm`"
     }
     let env_ex = if os is .Windows { "C:\\Program Files\\LLVM\\bin\\wasm-ld.exe" } else { "/path/to/wasm-ld-$ver" }
@@ -730,7 +730,7 @@ pub fn cc_prereq_hint(cc_prog: str, os: std.os.Os, failure: CcFailure) -> Option
             if ascii_lower(cc_prog).contains("wasm-ld") {
                 return match os {
                     .MacOs => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install lld via `brew install lld`, or set `BLOOD_WASM_LD=/path/to/wasm-ld`.")
-                    .Linux | .Wasm => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install lld via `sudo apt install lld (Debian/Ubuntu) or sudo dnf install lld (Fedora)`, or set `BLOOD_WASM_LD=/path/to/wasm-ld`.")
+                    .Linux | .Wasm | .BareMetal => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install lld via `sudo apt install lld (Debian/Ubuntu) or sudo dnf install lld (Fedora)`, or set `BLOOD_WASM_LD=/path/to/wasm-ld`.")
                     .Windows => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install LLVM/lld via `winget install LLVM.LLVM` or `scoop install llvm`, or set `BLOOD_WASM_LD=C:\\Program Files\\LLVM\\bin\\wasm-ld.exe`.")
                 }
             }
@@ -739,7 +739,7 @@ pub fn cc_prereq_hint(cc_prog: str, os: std.os.Os, failure: CcFailure) -> Option
                 let env_ex = clang_env_example(os)
                 return match os {
                     .MacOs => Option.Some("hint: `$cc_prog` was not found. Install $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
-                    .Linux | .Wasm => Option.Some("hint: `$cc_prog` was not found. Blood requires Clang $MIN_CLANG_MAJOR+: install via $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
+                    .Linux | .Wasm | .BareMetal => Option.Some("hint: `$cc_prog` was not found. Blood requires Clang $MIN_CLANG_MAJOR+: install via $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
                     .Windows => Option.Some("hint: `$cc_prog` was not found. Blood requires Clang $MIN_CLANG_MAJOR+ and Windows SDK / MSVC libraries: install $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
                 }
             }
@@ -782,7 +782,7 @@ pub fn cc_prereq_hint(cc_prog: str, os: std.os.Os, failure: CcFailure) -> Option
                 let how = clang_install_how(os, false)
                 let env_ex = clang_env_example(os)
                 let action = match os {
-                    .Linux | .Wasm => "Upgrade via"
+                    .Linux | .Wasm | .BareMetal => "Upgrade via"
                     _ => "Upgrade"
                 }
                 return .Some("hint: found Clang $major (`$cc_prog`), but Blood requires Clang $MIN_CLANG_MAJOR+ (opaque `ptr` and `memory(...)` IR). $action $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
@@ -806,7 +806,7 @@ pub fn cc_prereq_hint(cc_prog: str, os: std.os.Os, failure: CcFailure) -> Option
                 let how = clang_install_how(os, false)
                 let env_ex = clang_env_example(os)
                 let action = match os {
-                    .Linux | .Wasm => "Upgrade via"
+                    .Linux | .Wasm | .BareMetal => "Upgrade via"
                     _ => "Upgrade"
                 }
                 return .Some("hint: Blood requires Clang $MIN_CLANG_MAJOR+ (emitted LLVM IR uses opaque `ptr` and `memory(...)`). $action $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
@@ -846,7 +846,7 @@ priv fn wasm_clang_backend_hint(
             }
             "hint: $shown $why the LLVM WebAssembly backend required for `$triple`. Install Homebrew LLVM and LLD via `brew install llvm lld`, or set `BLOOD_CC=/opt/homebrew/opt/llvm/bin/clang` and `BLOOD_WASM_LD=/opt/homebrew/opt/lld/bin/wasm-ld` (on Intel Macs: `/usr/local/opt/llvm/bin/clang` and `/usr/local/opt/lld/bin/wasm-ld`) to a Clang built with the `wasm32` target and matching `wasm-ld`."
         }
-        .Linux | .Wasm => {
+        .Linux | .Wasm | .BareMetal => {
             "hint: $shown does not include the LLVM WebAssembly backend required for `$triple`. Install an LLVM toolchain with the `wasm32` target and `wasm-ld` (e.g. `sudo apt install clang lld` on Debian/Ubuntu or `sudo dnf install clang lld` on Fedora), or set `BLOOD_CC=/path/to/clang` (and `BLOOD_WASM_LD=/path/to/wasm-ld` if `wasm-ld` is not on PATH)."
         }
         .Windows => {
@@ -887,7 +887,7 @@ priv fn wasm_ld_missing_datalayout_hint(os: std.os.Os, target: Option<Target>) -
     let triple = target_wasm_triple(target)
     match os {
         .MacOs => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend (such as Apple Command Line Tools `clang`) for `$triple`. Install Homebrew LLVM and LLD via `brew install llvm lld` and set `BLOOD_CC=/opt/homebrew/opt/llvm/bin/clang` (on Intel Macs: `/usr/local/opt/llvm/bin/clang`), then rebuild."
-        .Linux | .Wasm => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=/path/to/clang` at an LLVM Clang built with the `wasm32` target, then rebuild."
+        .Linux | .Wasm | .BareMetal => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=/path/to/clang` at an LLVM Clang built with the `wasm32` target, then rebuild."
         .Windows => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=C:\\Program Files\\LLVM\\bin\\clang.exe` at an LLVM Clang built with the `wasm32` target, then rebuild."
     }
 }

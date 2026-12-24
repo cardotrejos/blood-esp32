@@ -600,7 +600,7 @@ priv fn qv2_run_in_resident_body(mut daemon: Option<DaemonState>, raw_inv: CliIn
     let db = inv.db.clone()
     let branch = inv.branch.clone()
     // An IR seed needs a valid target and SDK, but never asks the host linker for an image.
-    if cmd is .Build { kind, out, emit_header, emit_ir, .. } {
+    if cmd is .Build { kind, out, emit_header, emit_ir, sanitizer, dev, lto, pgo, .. } {
         let triple = qv2_target_triple(cmd)
         // Refuse a header that aliases the library before any store or receipt work can run.
         let refusal = if emit_ir {
@@ -617,6 +617,14 @@ priv fn qv2_run_in_resident_body(mut daemon: Option<DaemonState>, raw_inv: CliIn
             .Ok(parsed) => parsed
             .Err(blood.drive_core.TargetInvalid.Unrecognized { text }) => {
                 return qv2_host_refused(HostRefusal { text: blood.drive_core.unrecognized_target_message(text) }, fmt, 1u8)
+            }
+        }
+        if !emit_ir && pt.arch() is .Xtensa {
+            let purpose: blood.drive_core.EmitPurpose = if dev { .Dev } else { .Release }
+            let effective_lto = blood.drive_core.lto_mode_for_override(lto, purpose, kind, pt)
+            let effective_pgo = blood.drive_core.pgo_mode_or_env(pgo)
+            if qv2_esp32s3_option_refusal(sanitizer, effective_lto, effective_pgo) is .Some(why) {
+                return qv2_host_refused(HostRefusal { text: why }, fmt, 1u8)
             }
         }
         if blood.drive_core.link_is_apple_app(pt) && blood.drive_core.apple_sdk_path(pt) is Option.None {

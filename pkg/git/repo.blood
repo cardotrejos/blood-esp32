@@ -25,7 +25,7 @@ pub enum git.internal.FileMode {
 pub fn git.internal.default_file_mode() -> git.internal.FileMode {
     match std.os.target() {
         .Windows => .Ignore,
-        .Linux | .MacOs | .Wasm => .Track,
+        .Linux | .MacOs | .Wasm | .BareMetal => .Track,
     }
 }
 

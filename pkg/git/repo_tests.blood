@@ -442,7 +442,7 @@ test "repo file_mode: reads config, defaults when absent, and rejects bad values
         let repo = Repo { root: "", git_dir: dir.clone(), common_dir: dir, prefix: "", bare: true }
         let want_default: git.internal.FileMode = match std.os.target() {
             .Windows => .Ignore,
-            .Linux | .MacOs | .Wasm => .Track,
+            .Linux | .MacOs | .Wasm | .BareMetal => .Track,
         }
         assert git.internal.repo_file_mode(repo)? == want_default
         std.sys.Fs.write(cfg_path, std.bytes.of_str("[core]\n\tfilemode = false\n"))?

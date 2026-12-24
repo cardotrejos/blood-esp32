@@ -18,3 +18,18 @@ test "c_target_int_bits gives size_t the pointer width on every TARGET_PROFILES 
         assert c_target_int_bits(profile.target, .Size) == ptr_bytes(profile.ptr_width) * 8
     }
 }
+test "ESP32-S3 uses the Xtensa ELF data model and has no WebAssembly environment" {
+    let p = target_profile(.XtensaEsp32s3)
+    assert p.spelling() == "esp32s3"
+    assert p.triple() == "xtensa-esp-unknown-elf"
+    assert p.is_freestanding() && !p.is_wasm()
+    assert p.os_tag() == 4u8 && p.os_tag() != target_os_tag(.Wasm32Unknown)
+    assert p.arch is .Xtensa && p.c_abi is .Xtensa && p.obj_format is .Elf
+    assert p.ptr_width is .B32 && c_abi_ptr(p.c_abi) is .B32
+    assert c_target_int_bits(p.target, .Long) == 32
+    assert p.c_bool_ext is .ZeroExt && p.c_narrow_int_ext is .SignZeroExt
+    assert target_from_triple(p.triple()) is .Some(.XtensaEsp32s3)
+    assert target_from_name_or_triple("esp32") is .None
+    assert target_from_name_or_triple("esp32c3") is .None
+    assert target_from_name_or_triple("xtensa-unknown-linux-gnu") is .None
+}

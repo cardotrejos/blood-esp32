@@ -34,7 +34,7 @@ pub fn std.sys.spawn_stdin(cmd: std.sys.Command) -> std.sys.PipeChild needs { st
     if cmd.program.len == 0 {
         fail std.sys.io(std.sys.IoKind.NotFound, "")
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, cmd.program)
     };
     if std.os.target() is .Windows {
@@ -153,7 +153,7 @@ pub fn std.sys.spawn_stdin(cmd: std.sys.Command) -> std.sys.PipeChild needs { st
 pub fn std.sys.PipeChild.close(move c: std.sys.PipeChild) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
     let std.sys.PipeChild { guard, child, stdin, nonblock_in: _, poller, events: _, scratch: _, program, out_bytes, err_bytes, win } = move c;
     PipeChildGuard.close(move guard);
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     };
     if std.os.target() is .Windows {
@@ -178,7 +178,7 @@ pub fn std.sys.PipeChild.close(move c: std.sys.PipeChild) -> std.sys.Output need
 pub fn std.sys.PipeChild.close_exit(move c: std.sys.PipeChild) -> std.sys.Exit needs { std.sys.Process } fails { std.sys.IoError } {
     let std.sys.PipeChild { guard, child, stdin, nonblock_in: _, poller, events: _, scratch: _, program, out_bytes, err_bytes, win } = move c;
     PipeChildGuard.close(move guard);
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     };
     if std.os.target() is .Windows {
@@ -193,7 +193,7 @@ pub fn std.sys.PipeChild.close_exit(move c: std.sys.PipeChild) -> std.sys.Exit n
 pub fn std.sys.PipeChild.abort(move c: std.sys.PipeChild) needs { std.sys.Process } {
     let std.sys.PipeChild { guard, child, stdin, poller, win, .. } = move c;
     PipeChildGuard.close(move guard);
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return ()
     };
     if std.os.target() is .Windows {
@@ -250,7 +250,7 @@ priv fn spawn_stdin_mode_nonpipe(mode: std.sys.StdinMode, label: str) -> SpawnSt
 /// reopening inside `posix_spawn` under the signal-table lock.
 priv fn open_raw_stream_file(mut ends: std.sys.PipeEnds, s: std.sys.Stream) needs { std.os.Libc } fails { std.sys.IoError } {
     if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, "") };
-    if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, "") };
+    if std.os.target() is .Wasm | .BareMetal { fail std.sys.io_of(std.os.ENOSYS, "") };
     match s {
         std.sys.Stream.File { path, append } => {
             let mode_flag: i32 = if append { std.os.O_APPEND } else { std.os.O_TRUNC };
@@ -290,7 +290,7 @@ pub fn std.sys.spawn_stdin_raw(cmd: std.sys.RawCommand, opts: std.sys.SpawnOptio
     if raw_cmd_empty(cmd) {
         fail std.sys.io(std.sys.IoKind.NotFound, "")
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, label)
     };
     if std.os.target() is .Windows {
@@ -425,7 +425,7 @@ pub fn std.sys.spawn_io(cmd: std.sys.Command, options: std.sys.SpawnOptions) -> 
     if cmd.program.len == 0 {
         fail std.sys.io(std.sys.IoKind.NotFound, "")
     }
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, cmd.program)
     }
     let launched: std.sys.Command = std.sys.Command {
@@ -514,7 +514,7 @@ pub fn std.sys.IoChild.pid(c: std.sys.IoChild) -> u32 {
 /// `cmd.timeout_ns` expires, and fails `EINTR` early if the calling task scope is cancelled.
 pub fn std.sys.IoChild.write_all(mut c: std.sys.IoChild, bytes: [u8]) fails { std.sys.IoError } {
     if bytes.len == 0u64 { return }
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, c.program)
     }
     if std.os.target() is .Windows {
@@ -539,7 +539,7 @@ pub fn std.sys.IoChild.write_all(mut c: std.sys.IoChild, bytes: [u8]) fails { st
 /// unpiped, closed, or its reader exited. On Windows, writes up to one overlapped pipe chunk.
 pub fn std.sys.IoChild.write_some(mut c: std.sys.IoChild, bytes: [u8]) -> u64 fails { std.sys.IoError } {
     if bytes.len == 0u64 { return 0u64 }
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, c.program)
     }
     if std.os.target() is .Windows {
@@ -576,7 +576,7 @@ pub fn std.sys.IoChild.write_some(mut c: std.sys.IoChild, bytes: [u8]) -> u64 fa
 pub fn std.sys.IoChild.close_stdin(mut c: std.sys.IoChild) needs { std.sys.Process } {
     if std.os.target() is .Windows {
         winp_finalize_write_pipe(mut c.win.stdin_pipe)
-    } else if !(std.os.target() is .Wasm) {
+    } else if !(std.os.target() is .Wasm | .BareMetal) {
         provide { std.os.Libc } {
             pipe_close_poller_quiet(mut c.poller)
             close_write(mut c.stdin)
@@ -621,7 +621,7 @@ pub fn std.sys.IoChild.read_stderr_within(mut c: std.sys.IoChild, mut into: std.
 /// `stderr`. Returns `Some(exit)` once the child has exited (caching the exit status so repeated
 /// calls and the eventual consuming close return the same status), or `None` while still running.
 pub fn std.sys.IoChild.try_wait(mut c: std.sys.IoChild) -> std.Option<std.sys.Exit> fails { std.sys.IoError } {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, c.program)
     }
     if std.os.target() is .Windows {
@@ -638,7 +638,7 @@ pub fn std.sys.IoChild.try_wait(mut c: std.sys.IoChild) -> std.Option<std.sys.Ex
 /// Returns `Some(exit)` once exited, or `None` if still running after `timeout_ns` (or if the
 /// calling task scope is cancelled). Fails `IoKind.TimedOut` if `cmd.timeout_ns` expires.
 pub fn std.sys.IoChild.wait_within(mut c: std.sys.IoChild, timeout_ns: u64) -> std.Option<std.sys.Exit> fails { std.sys.IoError } {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, c.program)
     }
     let now: u64 = std.rt.monotonic_ns()
@@ -666,7 +666,7 @@ pub fn std.sys.IoChild.close(move c: std.sys.IoChild) -> std.sys.Output needs { 
     let std.sys.IoChild { guard, child, stdin, poller, events: _, scratch: _, program, out_bytes, err_bytes, win, sigpipe } = move c
     PipeChildGuard.close(move guard)
     defer io_restore_sigpipe(move sigpipe)
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     }
     if std.os.target() is .Windows {
@@ -692,7 +692,7 @@ pub fn std.sys.IoChild.close_exit(move c: std.sys.IoChild) -> std.sys.Exit needs
     let std.sys.IoChild { guard, child, stdin, poller, events: _, scratch: _, program, out_bytes, err_bytes, win, sigpipe } = move c
     PipeChildGuard.close(move guard)
     defer io_restore_sigpipe(move sigpipe)
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     }
     if std.os.target() is .Windows {
@@ -711,7 +711,7 @@ pub fn std.sys.IoChild.wait(move c: std.sys.IoChild) -> std.sys.Exit needs { std
     let std.sys.IoChild { guard, child, stdin, poller, events: _, scratch, program, out_bytes, err_bytes, win, sigpipe } = move c
     PipeChildGuard.close(move guard)
     defer io_restore_sigpipe(move sigpipe)
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     }
     if std.os.target() is .Windows {
@@ -773,7 +773,7 @@ pub fn std.sys.IoChild.abort(move c: std.sys.IoChild) needs { std.sys.Process } 
     let std.sys.IoChild { guard, child, stdin, poller, events: _, scratch: _, program: _, out_bytes: _, err_bytes: _, win, sigpipe } = move c
     PipeChildGuard.close(move guard)
     defer io_restore_sigpipe(move sigpipe)
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return
     }
     if std.os.target() is .Windows {
@@ -817,7 +817,7 @@ pub fn std.sys.IoChild.detach(move c: std.sys.IoChild) -> std.Result<u32, std.sy
     let std.sys.IoChild { guard, child, stdin, poller, events: _, scratch: _, program: _, out_bytes: _, err_bytes: _, win, sigpipe } = move owned
     PipeChildGuard.close(move guard)
     defer io_restore_sigpipe(move sigpipe)
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return std.Result.Ok { value: 0u32 }
     }
     if std.os.target() is .Windows {

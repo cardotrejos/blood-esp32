@@ -6,7 +6,7 @@ namespace std.rt;
 @inline(always)
 @overflow(wrap)
 pub fn lockdep_maybe_on() -> bool {
-    std.perf.steps() == 0u64 && !(std.os.target() is .Wasm) && tls_get(TLS_LOCKDEP) != LOCKDEP_TLS_OFF
+    std.perf.steps() == 0u64 && !(std.os.target() is .Wasm | .BareMetal) && tls_get(TLS_LOCKDEP) != LOCKDEP_TLS_OFF
 }
 
 /// Fast inline guard for unlock paths: `true` only when this thread already owns a live
@@ -14,7 +14,7 @@ pub fn lockdep_maybe_on() -> bool {
 @inline(always)
 @overflow(wrap)
 pub fn lockdep_active_tls() -> bool {
-    std.perf.steps() == 0u64 && !(std.os.target() is .Wasm) && tls_get(TLS_LOCKDEP) > LOCKDEP_TLS_OFF
+    std.perf.steps() == 0u64 && !(std.os.target() is .Wasm | .BareMetal) && tls_get(TLS_LOCKDEP) > LOCKDEP_TLS_OFF
 }
 
 /// Fast inline guard for lock retirement paths: checks `(ROOT_LOCKDEP_STATE & LD_TAG_MASK) ==
@@ -25,7 +25,7 @@ pub fn lockdep_active_tls() -> bool {
 @overflow(wrap)
 pub fn lockdep_maybe_retire() -> bool {
     std.perf.steps() == 0u64
-        && !(std.os.target() is .Wasm)
+        && !(std.os.target() is .Wasm | .BareMetal)
         && (std.rt.atomic_load_at<u32>(root_at(ROOT_LOCKDEP_STATE), std.sync.Ordering.Relaxed) & LD_TAG_MASK) == LD_STATE_READY
 }
 
@@ -34,7 +34,7 @@ pub fn lockdep_maybe_retire() -> bool {
 @cold
 @overflow(trap)
 priv fn lockdep_active_thread() -> u64 {
-    if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return 0u64 }
+    if std.perf.steps() != 0u64 || std.os.target() is .Wasm | .BareMetal { return 0u64 }
     let raw: u64 = tls_get(TLS_LOCKDEP);
     if raw == LOCKDEP_TLS_OFF { return 0u64 }
     if raw > LOCKDEP_TLS_OFF && !lockdep_is_ready() {
@@ -342,7 +342,7 @@ priv fn lockdep_retire_range_on(g: u64, base: u64, len: u64) {
 @cold
 @overflow(trap)
 priv fn lockdep_retire_graph_if_ready() -> u64 {
-    if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return 0u64 }
+    if std.perf.steps() != 0u64 || std.os.target() is .Wasm | .BareMetal { return 0u64 }
     let raw: u64 = tls_get(TLS_LOCKDEP);
     if raw > LOCKDEP_TLS_OFF && rt_load_u64(raw, TS_IN_LOCKDEP) != 0u64 { return 0u64 }
     if !lockdep_is_ready() { return 0u64 }
@@ -409,7 +409,7 @@ priv fn lockdep_forbid_waker_under_lock_impl(kind: u64, site: u64, depth: u64) {
 @cold
 @overflow(trap)
 priv fn lockdep_thread_exit_impl() {
-    if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return () }
+    if std.perf.steps() != 0u64 || std.os.target() is .Wasm | .BareMetal { return () }
     let ts: u64 = tls_get(TLS_LOCKDEP);
     if ts <= LOCKDEP_TLS_OFF { return () }
     if std.rt.atomic_load_at<u64>(ts + TS_IN_LOCKDEP, std.sync.Ordering.Relaxed) != 0u64 { return () }
@@ -585,7 +585,7 @@ pub fn lockdep_dispatch_run(hook: (u64, u64, u64)) {
 @cold
 @overflow(trap)
 pub fn lockdep_dispatch(op: u32, a: u64, b: u64, c: u64) -> u64 {
-    if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return 0u64 }
+    if std.perf.steps() != 0u64 || std.os.target() is .Wasm | .BareMetal { return 0u64 }
     let caller_depth: u64 = tls_get(std.sync.TLS_EXPORT_DEPTH);
     let res = JobEnv { cell: 0u64, w1: 0u64, w2: 0u64, w3: 0u64, w4: 0u64 };
     let res_a: u64 = job_env_addr(res);
@@ -694,7 +694,7 @@ priv fn lockdep_register_atfork() {
 @inline
 @overflow(wrap)
 pub fn lockdep_active() -> bool {
-    if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return false }
+    if std.perf.steps() != 0u64 || std.os.target() is .Wasm | .BareMetal { return false }
     let st: u32 = std.rt.atomic_load_at<u32>(root_at(ROOT_LOCKDEP_STATE), std.sync.Ordering.Acquire);
     (st & LD_TAG_MASK) == LD_STATE_READY && !lockdep_pid_is_stale(st)
 }

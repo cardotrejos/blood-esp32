@@ -66,7 +66,18 @@ priv fn cc_pre_target_flags_resolved(purpose: blood.drive_core.EmitPurpose, targ
     let out = emit_cc_flags_for_resolved(purpose, target, resolved, lto)
     if cc_target_resolved(target) is Option.Some { value: pt } {
         for f in coff_target_flags(pt.profile()) { out.push(f.clone()) }
-        if pt.is_elf() { out.push("-fPIC") }
+        // Xtensa links a fixed-address image with the ESP-IDF linker script.
+        if pt.is_elf() && !pt.profile().is_freestanding() { out.push("-fPIC") }
+        // Espressif LLVM 22.1.4 cannot scavenge spill slots for std.rt.slab_free at -O3
+        // or std.kl_eval32 at -O0. The basic allocator handles both. Select its pipeline
+        // explicitly so -O0 also supports it, including after an --opt override.
+        if pt.arch() is .Xtensa {
+            out.push("-fomit-frame-pointer")
+            out.push("-mllvm")
+            out.push("-optimize-regalloc=true")
+            out.push("-mllvm")
+            out.push("-regalloc=basic")
+        }
     }
     out
 }

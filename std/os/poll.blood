@@ -253,7 +253,7 @@ priv fn std.os.uname_arch_raw() -> Option<std.os.CpuArch> {
         } else {
             Option<std.os.CpuArch>.None
         }
-    } else if std.os.target() is .Wasm {
+    } else if std.os.target() is .Wasm | .BareMetal {
         Option<std.os.CpuArch>.None
     } else {
         let name: std.os.UtsName = std.os.UtsName { bytes: [0; 1536] };

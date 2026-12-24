@@ -28,7 +28,7 @@ pub fn std.sys.spawn_stdout_raw(cmd: std.sys.RawCommand, opts: std.sys.SpawnOpti
     if raw_cmd_empty(cmd) {
         fail std.sys.io(std.sys.IoKind.NotFound, "")
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, label)
     };
     if std.os.target() is .Windows {
@@ -82,7 +82,7 @@ pub fn std.sys.spawn_stdout_raw(cmd: std.sys.RawCommand, opts: std.sys.SpawnOpti
 /// Reads once from `c`'s `stdout` pipe, appending raw bytes onto `into`. Returns the number of
 /// bytes appended, or `0` at end of file. Retries `EINTR` on POSIX; does not decode UTF-8.
 pub fn std.sys.ReadPipeChild.read_some(mut c: std.sys.ReadPipeChild, mut into: std.bytes.Bytes) -> u64 needs { std.sys.Process } fails { std.sys.IoError } {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, c.program)
     };
     if std.os.target() is .Windows {
@@ -140,7 +140,7 @@ pub fn std.sys.ReadPipeChild.read_some(mut c: std.sys.ReadPipeChild, mut into: s
 /// Windows), waits for the child to exit, and returns its [[std.sys.Exit]].
 pub fn std.sys.ReadPipeChild.close(move c: std.sys.ReadPipeChild) -> std.sys.Exit needs { std.sys.Process } fails { std.sys.IoError } {
     let std.sys.ReadPipeChild { child, stdout, program, eof: _, win } = move c;
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     };
     if std.os.target() is .Windows {
@@ -156,7 +156,7 @@ pub fn std.sys.ReadPipeChild.close(move c: std.sys.ReadPipeChild) -> std.sys.Exi
 /// `own_group` was set), and reaps it without hanging.
 pub fn std.sys.ReadPipeChild.abort(move c: std.sys.ReadPipeChild) needs { std.sys.Process } {
     let std.sys.ReadPipeChild { child, stdout, program: _, eof: _, win } = move c;
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return ()
     };
     if std.os.target() is .Windows {
@@ -186,7 +186,7 @@ pub fn std.sys.run_raw_inherit(cmd: std.sys.RawCommand, opts: std.sys.SpawnOptio
     if raw_cmd_empty(cmd) {
         fail std.sys.io(std.sys.IoKind.NotFound, "")
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, label)
     };
     if std.os.target() is .Windows {

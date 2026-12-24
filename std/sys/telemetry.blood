@@ -534,7 +534,7 @@ fn telemetry_sample_host() -> std.sys.TelemetrySnapshot needs { std.os.Libc } {
     let cpus = if fresh > 0 { fresh } else { std.os.cpu_count() }
     let logical: u32 = if cpus > std.u32.MAX.to_u64() { std.u32.MAX } else if cpus == 0 { 1 } else { cpus.to_u32() }
     let snap = std.sys.TelemetrySnapshot { now_ns: std.rt.monotonic_ns(), logical_cpus: logical, perf_cpus: logical }
-    if std.os.target() is .Windows | .Wasm { return snap }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { return snap }
     snap.proc_cpu_ns = std.rt.proc_cpu_ns()
     if std.os.target() is .Linux {
         telemetry_sample_linux(mut snap)

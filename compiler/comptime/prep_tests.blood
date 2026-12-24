@@ -66,6 +66,7 @@ fn pt_os_enum(def: u32) -> compiler.BirEnumDef {
             compiler.BirVariantDef { name: "MacOs", fields: [], field_ranges: [] },
             compiler.BirVariantDef { name: "Windows", fields: [], field_ranges: [] },
             compiler.BirVariantDef { name: "Wasm", fields: [], field_ranges: [] },
+            compiler.BirVariantDef { name: "BareMetal", fields: [], field_ranges: [] },
         ],
         group: [],
     }
@@ -94,7 +95,7 @@ test "prepare_module folds TargetLinux, TargetOs (scalar and enum), TypeSize, an
         pt_inst_at(.SiteHere { dst: 6u32 }, Option.Some(77u32)),
     ]
     let f = pt_fn(0u32, insts, [0u32, 1u32, 2u32, 2u32, 4u32, 2u32, 2u32], 2u32, 2u32)
-    f.target_mask = 9u8 // Linux (1) | Wasm (8)
+    f.target_mask = 25u8 // Linux (1) | Wasm (8) | BareMetal (16)
     let m_base = pt_mod([compiler.BirFunctionEntry { def: 0u32, function: f }], types, refs)
     m_base.enums = [pt_os_enum(1u32)]
     m_base.enum_order = [1u32]
@@ -120,9 +121,15 @@ test "prepare_module folds TargetLinux, TargetOs (scalar and enum), TypeSize, an
     assert wi[3].op is .Const { dst: 2u32, value: .Scalar { scalar: .U64, bits: 8u64 } }
     assert wi[4].op is .Const { dst: 3u32, value: .Scalar { scalar: .U64, bits: 4u64 } }
     assert wi[5].op is .Const { dst: 5u32, value: .Scalar { scalar: .U64, bits: 24u64 } }
+    let p_xtensa = prepare_module(m_base.clone(), Target { target_os: Option.Some(4u8), ptr_width: .B32 })?
+    assert p_xtensa.behavior_hash != p_wasm.behavior_hash
+    let xi = p_xtensa.module.functions[0].function.blocks[0].insts
+    assert xi[1].op is .Const { dst: 1u32, value: .Scalar { scalar: .U8, bits: 4u64 } }
+    assert xi[2].op is .MakeEnum { dst: 4u32, enum_hash: 1u32, variant_idx: 4u32, .. }
+    assert (try prepare_module(m_base.clone(), Target { target_os: Option.Some(5u8), ptr_width: .B32 })) is .Err(.InvalidTargetOs(5u8))
     // Missing target_os fails when TargetLinux/TargetOs or narrow target_mask is present.
     assert (try prepare_module(m_base.clone(), Target { target_os: Option.None, ptr_width: .B64 })) is .Err(.MissingTargetOs(_))
-    // Malformed TargetOs enum (fewer than 4 variants or missing def) fails closed.
+    // Malformed TargetOs enum (fewer than 5 variants or missing def) fails closed.
     let m_short = m_base.clone()
     m_short.enums = [compiler.BirEnumDef {
         def: 1u32,

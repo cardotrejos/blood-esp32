@@ -250,7 +250,7 @@ priv fn Flight.wait<K: std.Portable + std.Shareable, V: std.Portable + std.Share
         }
         if !waits { fail std.tasks.Cancelled {} }
         // On Wasm nobody else runs who could end the wait.
-        continue(!(std.os.target() is .Wasm) && std.rt.park_cancel(bell, seen, slice))
+        continue(!(std.os.target() is .Wasm | .BareMetal) && std.rt.park_cancel(bell, seen, slice))
     }
 }
 

@@ -129,7 +129,7 @@ pub fn Thread.spawn<A: ?Discard + std.Portable, T: ?Discard + std.Portable>(
     }
     // Root the strong `blood_rt_scope_unwind` definition so `TLS_UNWIND_CLEANUP_HEAD` runs in
     // native libraries even under `Threads.Denied` without linking `std.tasks`.
-    if !(std.os.target() is .Wasm) {
+    if !(std.os.target() is .Wasm | .BareMetal) {
         if false { std.rt.scope_unwind(0) }
     }
     let slot_size = std.num.max(std.num.max(std.mem.size_of<A>(), std.mem.size_of<T>()), 1)

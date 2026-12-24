@@ -354,7 +354,7 @@ priv fn wait_fire(claim_a: u64, firing_a: u64, poll_cell: u64) {
 /// still seen before the deadline is judged. Under VM fibers every poll is non-blocking and
 /// the nap advances virtual time. On WASM, which cannot block, it polls once without waiting.
 priv fn wait_polling(mut s: IoSlot, sources: [WaitSource], dl: Option<u64>, scan: WaitScan) -> WaitOutcome needs { std.sys.Poll } fails { std.sys.IoError } {
-    let wasm = std.os.target_os() == 3u8;
+    let wasm = std.os.target_os() >= 3u8;
     let fibers = chan_fibers_on();
     let mixed = scan.futexy && !wasm && !fibers
     let until = wait_min_opt(scan.due, dl)
@@ -536,7 +536,7 @@ priv fn wait_block(s: IoSlot, claim_a: u64, dl: Option<u64>, due_i: u64, due: Op
             }
             if fibers && u == std.u64.MAX { .None } else { .Some(u - now) }
         } else { .None };
-        if std.os.target_os() == 3u8 {
+        if std.os.target_os() >= 3u8 {
             let _ = wait_claim(claim_a, WAIT_TAG_RECHECK)
             continue
         }

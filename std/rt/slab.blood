@@ -347,7 +347,7 @@ priv fn slab_mark(s: u64, addr: u64, k: u64, listed: bool) {
 /// ever assumed: a chunk is exactly where this thread's own `mmap` put it.
 @overflow(trap)
 priv fn slab_chunk_new() -> u64 {
-    if std.os.target() is .Wasm { return 0u64 }
+    if std.os.target() is .Wasm | .BareMetal { return 0u64 }
     if rt_atomic_add_i64(root_at(ROOT_SLAB_LIVE), 0u64, 1) >= SLAB_CHUNKS.to_i64() {
         let _ = rt_atomic_add_i64(root_at(ROOT_SLAB_LIVE), 0u64, -1)
         return 0u64
@@ -427,7 +427,7 @@ priv fn slab_chunk_unmap(c: u64, scrub: bool) {
     if std.os.target() is .Windows {
         let res_base: u64 = rt_load_u64(c, SLAB_CHUNK_RES_BASE)
         provide { std.rt.WinRtSys } { let _ = std.rt.WinRtSys.virtual_free(win_opt_ptr(res_base), 0u64, WIN_MEM_RELEASE) }
-    } else if !(std.os.target() is .Wasm) {
+    } else if !(std.os.target() is .Wasm | .BareMetal) {
         provide { std.rt.RtSys } { let _ = std.rt.RtSys.munmap(c, SLAB_CHUNK_BYTES) }
     }
     let _ = rt_atomic_add_i64(root_at(ROOT_SLAB_LIVE), 0u64, -1)
@@ -512,7 +512,7 @@ priv fn slab_release(s: u64) {
     rt_atomic_store_u64(s, SLAB_CLASS, 0u64)
     rt_atomic_store_u64(s, SLAB_OWNER, 0u64)
     let c: u64 = s & SLAB_CHUNK_MASK
-    if !rt_scrub_enabled() && !(std.os.target() is .Wasm) {
+    if !rt_scrub_enabled() && !(std.os.target() is .Wasm | .BareMetal) {
         let (_, last): (u64, bool) = std.rt.atomic_cas_at<u64>(c, 1u64, 0u64, std.sync.Ordering.AcqRel, std.sync.Ordering.Acquire)
         if last { slab_chunk_unmap(c, false); return () }
     }
@@ -522,7 +522,7 @@ priv fn slab_release(s: u64) {
                 let _ = std.rt.WinRtSys.virtual_alloc(win_opt_ptr(s), SLAB_BYTES, WIN_MEM_RESET, WIN_PAGE_READWRITE)
             }
         }
-    } else if !(std.os.target() is .Wasm) {
+    } else if !(std.os.target() is .Wasm | .BareMetal) {
         if slab_can_madvise(s, rt_page_bytes()) {
             provide { std.rt.RtSys } { let _ = std.rt.RtSys.madvise(s, SLAB_BYTES, SLAB_MADV_RELEASE); }
         }

@@ -747,7 +747,7 @@ test "Host.read_from and Host.write propagate real errno into host_stop" {
             }
             assert ok
         },
-        .Windows | .Wasm => {},
+        .Windows | .Wasm | .BareMetal => {},
     }
 }
 

@@ -2223,7 +2223,7 @@ pub layer std.rt.OffPoolTasks: Tasks {
 }
 
 priv fn blocking_pool_page_loaded() -> u64 {
-    if std.os.target() is .Wasm { return 0u64 }
+    if std.os.target() is .Wasm | .BareMetal { return 0u64 }
     std.rt.atomic_load_at<u64>(std.rt.root_at(std.rt.ROOT_POOL_PAGE), std.sync.Ordering.Acquire)
 }
 

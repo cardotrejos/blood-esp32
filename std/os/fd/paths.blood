@@ -92,7 +92,7 @@ pub fn std.os.link_bytes(from: [u8], to: [u8]) needs { std.os.Libc } fails { std
 /// Atomically renames raw OS-byte `from` over `to`.
 pub fn std.os.rename_bytes(from: [u8], to: [u8]) needs { std.os.Libc } fails { std.os.Errno } {
     if from.len == 0u64 || to.len == 0u64 { fail std.os.Errno { code: std.os.ENOENT } }
-    if std.os.target() is .Windows | .Wasm {
+    if std.os.target() is .Windows | .Wasm | .BareMetal {
         let fs: str = strict_win_path_str(from)?
         let ts: str = strict_win_path_str(to)?
         std.os.rename(fs, ts)?
@@ -110,7 +110,7 @@ pub fn std.os.rename_bytes(from: [u8], to: [u8]) needs { std.os.Libc } fails { s
 /// and WASM.
 pub fn std.os.BorrowedDirFd.readlinkat(dir: std.os.BorrowedDirFd, name: str, mut buf: [u8]) -> u64 needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } }
-    if std.os.target() is .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     if name.len == 0u64 { fail std.os.Errno { code: std.os.ENOENT } }
     if buf.len == 0u64 { fail std.os.Errno { code: std.os.EINVAL } }
     let raw_dir: i32 = dir.raw_fd()
@@ -130,7 +130,7 @@ pub fn std.os.readlinkat(dir: std.os.DirFd, name: str, mut buf: [u8]) -> u64 nee
 /// on Windows and WASM.
 pub fn std.os.BorrowedDirFd.symlinkat(dir: std.os.BorrowedDirFd, target: str, name: str) needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } }
-    if std.os.target() is .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     if target.len == 0u64 || name.len == 0u64 { fail std.os.Errno { code: std.os.ENOENT } }
     let b1: std.bytes.Bytes = heap_cpath_buf(target)?
     let b2: std.bytes.Bytes = heap_cpath_buf(name)?
@@ -149,7 +149,7 @@ pub fn std.os.symlinkat(target: str, dir: std.os.DirFd, name: str) needs { std.o
 /// embedded NULs with `EINVAL`, retries `EINTR`, and fails `ENOSYS` on Windows and WASM.
 pub fn std.os.symlink(target: str, link: str) needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } }
-    if std.os.target() is .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     if target.len == 0u64 || link.len == 0u64 { fail std.os.Errno { code: std.os.ENOENT } }
     let b1: std.bytes.Bytes = heap_cpath_buf(target)?
     let b2: std.bytes.Bytes = heap_cpath_buf(link)?
@@ -162,7 +162,7 @@ pub fn std.os.symlink(target: str, link: str) needs { std.os.Libc } fails { std.
 /// and WASM.
 pub fn std.os.futimens(raw_fd: i32, times: std.os.FileTimes) needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } }
-    if std.os.target() is .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     if raw_fd < 0 { fail std.os.Errno { code: std.os.EBADF } }
     loop {
         let got: std.os.Attempt<()> = try {
@@ -180,7 +180,7 @@ pub fn std.os.futimens(raw_fd: i32, times: std.os.FileTimes) needs { std.os.Libc
 /// embedded NULs with `EINVAL`, retries `EINTR`, and fails `ENOSYS` on Windows and WASM.
 pub fn std.os.BorrowedDirFd.utimensat(dir: std.os.BorrowedDirFd, name: str, times: std.os.FileTimes, flags: i32) needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } }
-    if std.os.target() is .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     if name.len == 0u64 { fail std.os.Errno { code: std.os.ENOENT } }
     let raw_dir: i32 = dir.raw_fd()
     with_cpath_bytes<()>(name, |p: RawCPath| -> () {
@@ -199,7 +199,7 @@ pub fn std.os.utimensat(dir: std.os.DirFd, name: str, times: std.os.FileTimes, f
 /// `std.os.AT_SYMLINK_NOFOLLOW` to update the link itself. Rejects empty `path` with `ENOENT`,
 /// embedded NULs with `EINVAL`, retries `EINTR`, and fails `ENOSYS` on Windows and WASM.
 pub fn std.os.utimens(path: str, times: std.os.FileTimes, flags: i32) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target() is .Windows | .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     if path.len == 0u64 { fail std.os.Errno { code: std.os.ENOENT } }
     with_cpath_bytes<()>(path, |p: RawCPath| -> () {
         utimensat_cpath_raw(std.os.AT_FDCWD, p, times, flags)?

@@ -32,7 +32,7 @@ priv fn pipe_write_all_nonblock_posix(
     if std.os.target() is .Windows {
         fail std.sys.io_of(std.os.ENOSYS, program)
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     };
     let total: u64 = bytes.len;
@@ -82,7 +82,7 @@ priv fn pipe_write_all_nonblock_posix(
 /// `stdin` first, and the broken write fails `IoError` instead.
 pub fn std.sys.PipeChild.write_all(mut c: std.sys.PipeChild, bytes: [u8]) needs { std.sys.Process } fails { std.sys.IoError } {
     if bytes.len == 0u64 { return };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, c.program)
     };
     if std.os.target() is .Windows {
@@ -159,7 +159,7 @@ priv fn pipe_poll_read(target_fd: i32, sibling_fd: i32, ms: i32, deadline: std.O
     if std.os.target() is .Windows {
         fail std.sys.io_of(std.os.ENOSYS, program)
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     };
     let fds: std.os.PollBatch = std.os.poll_batch(target_fd, std.os.POLLIN);
@@ -509,7 +509,7 @@ priv fn pipe_read_stream(
     mut into: std.bytes.Bytes,
     timeout_ns: std.Option<u64>,
 ) -> u64 fails { std.sys.IoError } {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     };
     if std.os.target() is .Windows {
@@ -556,7 +556,7 @@ pub fn std.sys.PipeChild.read_stderr_some(mut c: std.sys.PipeChild, mut into: st
 /// `stdout`/`stderr` pipes open for streaming reads. Safe to call more than once; subsequent
 /// non-empty [[std.sys.PipeChild.write_all]] calls fail with `IoKind.BrokenPipe`.
 pub fn std.sys.PipeChild.close_stdin(mut c: std.sys.PipeChild) needs { std.sys.Process } {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return
     };
     if std.os.target() is .Windows {

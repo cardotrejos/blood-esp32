@@ -8,7 +8,7 @@ priv fn android_ndk_host_tag(os: std.os.Os) -> Option<str> {
         .MacOs => Option.Some("darwin-x86_64")
         .Linux => Option.Some("linux-x86_64")
         .Windows => Option.Some("windows-x86_64")
-        .Wasm => Option.None
+        .Wasm | .BareMetal => Option.None
     }
 }
 
@@ -119,7 +119,7 @@ priv fn android_ndk_default_sdk_root(os: std.os.Os, home: str, local_app_data: s
             let la = trim_trailing_seps_for(local_app_data.trim(), .Windows)
             if la == "" { .None } else { .Some(path_join_sep_win(la, "Android\\Sdk")) }
         }
-        .Wasm => Option.None
+        .Wasm | .BareMetal => Option.None
     }
 }
 

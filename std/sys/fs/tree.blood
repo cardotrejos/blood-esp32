@@ -150,7 +150,7 @@ priv fn lock_file_with(path: str, mode: std.os.FlockMode) -> std.os.Fd needs { s
             if kind is std.sys.FileKind.Dir { std.os.EISDIR } else { std.os.EINVAL }
         } else {
             try {
-                let blocks: bool = !(std.os.target() is .Wasm) && fs_flock_blocks(mode)
+                let blocks: bool = !(std.os.target() is .Wasm | .BareMetal) && fs_flock_blocks(mode)
                 let tok: std.rt.BlockToken = if blocks {
                     std.rt.enter_blocking(std.rt.BlockKind.Syscall)
                 } else {

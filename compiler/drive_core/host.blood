@@ -135,6 +135,7 @@ pub fn host_target_of(cpu: std.os.CpuArch, os: std.os.Os) -> Target {
         .Linux => if arm { LINUX_ARM64 } else { LINUX_X64 }
         .Windows => if arm { WINDOWS_ARM64 } else { WINDOWS_X64 }
         .MacOs | .Wasm => if arm { MACOS_ARM64 } else { MACOS_X64 }
+        .BareMetal => ESP32S3
     }
 }
 

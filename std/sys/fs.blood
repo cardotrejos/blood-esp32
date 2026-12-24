@@ -458,7 +458,7 @@ priv fn system_set_times_path(path: str, atime: std.sys.FileTime, mtime: std.sys
 }
 
 priv fn fs_enter_blocking() -> std.rt.BlockToken {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         std.rt.block_token_none()
     } else {
         std.rt.enter_blocking(std.rt.BlockKind.Syscall)
