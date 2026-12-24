@@ -46,8 +46,8 @@ to exhaustive matches when updating packages from the four-variant release.
 ### Build the compiler
 
 The v0.0.22 release compiler checks the exact shape of `std.os.Os`. Build an
-intermediate compiler with the five-variant validator against the original
-standard library, then use it to build this fork and seal its own standard library.
+intermediate compiler with the five-variant validator and target attribute
+reader against the original standard library, then use it to build this fork and seal its own standard library.
 The intermediate commit is for bootstrapping only. The final compiler and
 its standard library must be used together. The [Tinta build script](https://github.com/cardotrejos/tinta/blob/main/scripts/native.sh)
 performs the same steps on Apple Silicon. For a manual build, start in a full
@@ -58,7 +58,7 @@ set -e
 work="$(mktemp -d)"
 seed="$(command -v blood)"
 mkdir -p "$work/bootstrap"
-git archive 466e3b784167cb89b1f1a7d9777ef8e4082597f4 | tar -xf - -C "$work/bootstrap"
+git archive f3896eaa9139fcb10d78f6aabb7ec64b6e7f0c52 | tar -xf - -C "$work/bootstrap"
 unset BLOOD_CC BLOOD_CPU
 export BLOOD_STD_STORE=0
 (cd "$work/bootstrap" && "$seed" build --dev blood.drive.main -o "$work/bridge")
