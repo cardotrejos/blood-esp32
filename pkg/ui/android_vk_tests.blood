@@ -3311,6 +3311,30 @@ int main(void) {
     if (!blood_android_text_atlas_shape(a, &scaled, 1u, txt, sizeof(txt) - 1u, NULL, 0u, quads, 4u, &bn, &on)
         || bn != 1 || raster_count[16] != 1 || fabsf(quads[0].rect[2] - width) > 1e-4f
         || fabsf(quads[0].rect[3] - height * 1.03f) > 1e-4f) return 22;
+    // Non-uniform Y stretch stays loose (unsnapped subpixel baseline).
+    float stretch_base = quads[0].rect[1] * sc + by * 1.03f;
+    float expect_stretch_base = (60.0f + (line_h + (base_off * 2.0f - line_h) * 1.03f) * 0.5f) * sc;
+    if (fabsf(stretch_base - expect_stretch_base) > 1e-2f) return 23;
+    // Uniform scale carrying the resting origin in rect.xy and displacement in shift.xy
+    // must settle onto the 1.0 snapped quad with no baseline or 1-ULP floorf jump.
+    TextRun rest = runs[0];
+    rest.rect = (blood_f32x4){ 16.0f, 60.0f, 300.0f, line_h };
+    BloodAndroidTextQuad rest_q, near_q;
+    if (!blood_android_text_atlas_shape(a, &rest, 1u, txt, sizeof(txt) - 1u, NULL, 0u, &rest_q, 1u, &bn, &on)
+        || bn != 1) return 24;
+    const float z = 0.9999f;
+    const float dy_dp = (400.0f - 60.0f) * (1.0f - z);
+    TextRun near = rest;
+    near.align |= UI_RUN_CLIP_INDEX | UI_RUN_BANDED;
+    lanes[2] = z;
+    lanes[3] = 0.0f;
+    memcpy(&near.clip, lanes, sizeof(lanes));
+    near.rect = (blood_f32x4){ 16.0f - 1e-5f, 60.0f, 300.0f * z, line_h * z };
+    near.shift = (blood_f32x2){ 0.0f, dy_dp };
+    if (!blood_android_text_atlas_shape(a, &near, 1u, txt, sizeof(txt) - 1u, NULL, 0u, &near_q, 1u, &bn, &on)
+        || bn != 1 || raster_count[16] != 1) return 25;
+    if (fabsf((near_q.rect[0] - rest_q.rect[0]) * sc) > 0.02f) return 26;
+    if (fabsf((near_q.rect[1] - rest_q.rect[1]) * sc - dy_dp * sc) > 0.02f) return 27;
     blood_android_text_atlas_destroy(a);
     // Ordinary masks share one cache entry across ink changes. Mixed runs keep
     // both foreground versions, including white emoji details and soft edges.
@@ -3390,6 +3414,23 @@ int main(void) {
         if (!blood_android_text_atlas_shape(a, pair, 1, joined, sizeof(joined) - 1, NULL, 0, quads, 1, &bn, &on)
             || bn != 1 || raster_count[pair[0].face] != count + 2) return 22;
     }
+    blood_android_text_atlas_destroy(a);
+    // Default mask atlas is 4096 px and only marks/clears touched rows plus a 1 px gutter,
+    // keeping row 0 dirty on create and clear for the initial Vulkan layout transition.
+    a = blood_android_text_atlas_create(0u, 1.0f, &src);
+    uint32_t def_dim = 0u;
+    if (!a || !blood_android_text_atlas_pixels(a, &def_dim) || def_dim != 4096u) return 24;
+    if (!blood_android_text_atlas_take_dirty(a, &y0, &y1) || y0 != 0u || y1 != 1u) return 25;
+    if (!blood_android_text_atlas_shape(a, &runs[0], 1u, txt, 5u, NULL, 0u, quads, 1u, &bn, &on)
+        || bn != 1u) return 26;
+    if (!blood_android_text_atlas_take_dirty(a, &y0, &y1) || y0 != 1u || y1 != 18u) return 27;
+    if (a->pixels[1u * 4096u + 1u] == 0u) return 28;
+    a->pixels[17u * 4096u] = 0x5au;
+    a->pixels[18u * 4096u] = 0x5au;
+    blood_android_text_atlas_clear(a);
+    if (!blood_android_text_atlas_take_dirty(a, &y0, &y1) || y0 != 0u || y1 != 1u) return 29;
+    if (a->pixels[1u * 4096u + 1u] != 0u || a->pixels[17u * 4096u] != 0u
+        || a->pixels[18u * 4096u] != 0x5au) return 30;
     blood_android_text_atlas_destroy(a);
     printf("atlas_expanded: ok\n");
     return 0;

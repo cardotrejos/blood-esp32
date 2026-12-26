@@ -45,20 +45,20 @@ to exhaustive matches when updating packages from the four-variant release.
 
 ### Build the compiler
 
-The v0.0.22 release compiler checks the exact shape of `std.os.Os`. Build an
+The v0.0.23 release compiler checks the exact shape of `std.os.Os`. Build an
 intermediate compiler with the five-variant validator and target attribute
 reader against the original standard library, then use it to build this fork and seal its own standard library.
 The intermediate commit is for bootstrapping only. The final compiler and
 its standard library must be used together. The [Tinta build script](https://github.com/cardotrejos/tinta/blob/main/scripts/native.sh)
 performs the same steps on Apple Silicon. For a manual build, start in a full
-checkout of the `feat/xtensa-esp32s3` branch with a v0.0.22 seed on your path.
+checkout of the `feat/xtensa-esp32s3` branch with a v0.0.23 seed on your path.
 
 ```sh
 set -e
 work="$(mktemp -d)"
 seed="$(command -v blood)"
 mkdir -p "$work/bootstrap"
-git archive f3896eaa9139fcb10d78f6aabb7ec64b6e7f0c52 | tar -xf - -C "$work/bootstrap"
+git archive 8627426a8a0cd46dd0b583fb7ea297da7ea0eb06 | tar -xf - -C "$work/bootstrap"
 unset BLOOD_CC BLOOD_CPU
 export BLOOD_STD_STORE=0
 (cd "$work/bootstrap" && "$seed" build --dev blood.drive.main -o "$work/bridge")
@@ -113,6 +113,6 @@ select a chip for other members of the ESP32 family.
 - `staticlib` works for arm64 Apple, Linux ELF (glibc/musl) and ESP32-S3 targets.
 - Linux musl builds isolate `c_sources` via `-nostdlibinc -isystem` (`musl-dev`, native musl, or `BLOOD_MUSL_SYSROOT`); `--emit ir` stays host-free.
 - Apple app targets (iOS, Mac Catalyst, tvOS, visionOS, watchOS) link only `--emit staticlib` (`--emit ir` also works).
-- `dylib` is a hot-reload image paired with a native host built with `--export-rt`.
+- `dylib` (`--emit dylib`) is a hot-reload image paired with a native `--export-rt` host built by the same Blood version.
 - WebAssembly objects and linking (`--emit exe`, `cdylib`; not `ir`) need Clang with `wasm32` and `wasm-ld`; on macOS, Apple CLT lacks `wasm32`, so install Homebrew LLVM/LLD (`brew install llvm lld`) or set `BLOOD_CC` and `BLOOD_WASM_LD`.
 - See [`guide/ffi.md`](guide/ffi.md) for C library, Apple SDK and WebAssembly details, and [`windows-bootstrap.md`](windows-bootstrap.md) for building on Windows.

@@ -1,7 +1,9 @@
 > [!NOTE]
 > **Experimental ESP32-S3 port** · [Build with ESP-IDF](docs/targets.md#esp32-s3-static-libraries) · [Compiler changes](https://github.com/cardotrejos/blood-esp32/pull/1) · [Tinta on two e-paper displays](https://github.com/cardotrejos/tinta/blob/main/docs/hardware.md)
 >
-> This independent fork of [anomalyco/blood](https://github.com/anomalyco/blood/tree/b0153e27) adds a freestanding Xtensa LX7 static library target. The same Blood source runs on a Mac and on the ZecTrix NOTE4 and NOTE4C. The port uses a two-step bootstrap and targets the ESP32-S3 only. The upstream project and its releases remain separate. This mirror omits upstream GitHub Actions workflows.
+> This fork builds freestanding Xtensa LX7 static libraries for the ESP32-S3. [Tinta](https://github.com/cardotrejos/tinta) runs the same Blood engine on Apple devices and two ZecTrix e-paper boards.
+>
+> The default branch is the ESP32-S3 port. [`upstream-release`](https://github.com/cardotrejos/blood-esp32/tree/upstream-release) tracks its unmodified base, [Blood v0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23). [`dev`](https://github.com/cardotrejos/blood-esp32/tree/dev) is a separate snapshot of upstream development. See [how to check an update](https://github.com/cardotrejos/tinta/blob/main/docs/blood.md).
 
 <div align="center">
 
@@ -67,6 +69,8 @@ Set up Blood from https://github.com/anomalyco/blood and read its skill.
 To build for older CPUs, set `BLOOD_CPU=generic`. WebAssembly builds need `wasm-ld`. See [`docs/targets.md`](docs/targets.md) for all `--target` values.
 
 On macOS and Linux, `blood update` installs the latest release, and Blood downloads the compiler version a project pins if you don't have it. On Windows, run the installer again. Blood sends no usage data and never checks for updates by itself.
+
+Starting in v0.0.23, Blood keeps its cache outside your projects, in `~/.cache/blood` (`%LOCALAPPDATA%\blood\cache` on Windows). See [how to move, limit or clear it](docs/compiler-workflow.md#the-cache).
 
 ## Examples
 
@@ -223,7 +227,7 @@ test "get a user" {
 
 ### Tools
 
-The `blood` command builds, checks, lints, tests, benchmarks and profiles code. It also manages packages and includes a language server.
+The `blood` command builds, checks, lints, tests, benchmarks and profiles code. It also manages packages and includes a language server. [Editor support](editors/README.md) covers VS Code, Zed, Neovim and Sublime Text.
 
 ## Repository
 
@@ -233,6 +237,7 @@ The `blood` command builds, checks, lints, tests, benchmarks and profiles code. 
 | [`apps/`](apps/) | Applications including [`bgrep`](apps/bgrep/), [`bfd`](apps/bfd/) and [`bjq`](apps/bjq/) |
 | [`std/`](std/) | Standard library |
 | [`pkg/`](pkg/) | First-party packages |
+| [`editors/`](editors/README.md) | Editor setup for VS Code, Zed, Neovim and Sublime Text |
 | [`compiler/`](compiler/) | Self-hosting compiler |
 | [`bench/wasm/`](bench/wasm/README.md) | WebAssembly benchmarks |
 | [`skills/blood/`](skills/blood/SKILL.md) | Instructions for coding agents |
