@@ -1,5 +1,5 @@
 > [!NOTE]
-> **Experimental ESP32-S3 port** · [Build with ESP-IDF](docs/targets.md#esp32-s3-static-libraries) · [Compiler changes](https://github.com/cardotrejos/blood-esp32/pull/1) · [Tinta on two e-paper displays](https://github.com/cardotrejos/tinta/blob/main/docs/hardware.md)
+> **Experimental ESP32-S3 port** · [Build with ESP-IDF](docs/esp32s3.md) · [Compiler changes](https://github.com/cardotrejos/blood-esp32/pull/1) · [Tinta on two e-paper displays](https://github.com/cardotrejos/tinta/blob/main/docs/hardware.md)
 >
 > This fork builds freestanding Xtensa LX7 static libraries for the ESP32-S3. [Tinta](https://github.com/cardotrejos/tinta) runs the same Blood engine on Apple devices and two ZecTrix e-paper boards.
 >
