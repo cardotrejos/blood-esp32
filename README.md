@@ -3,7 +3,7 @@
 >
 > This fork builds freestanding Xtensa LX7 static libraries for the ESP32-S3. [Tinta](https://github.com/cardotrejos/tinta) runs the same Blood engine on Apple devices and two ZecTrix e-paper boards.
 >
-> The default branch is the ESP32-S3 port. [`upstream-release`](https://github.com/cardotrejos/blood-esp32/tree/upstream-release) tracks its unmodified base, [Blood v0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23). [`dev`](https://github.com/cardotrejos/blood-esp32/tree/dev) is a separate snapshot of upstream development. See [how to check an update](https://github.com/cardotrejos/tinta/blob/main/docs/blood.md).
+> The default branch is the ESP32-S3 port. [`upstream-release`](https://github.com/cardotrejos/blood-esp32/tree/upstream-release) tracks its unmodified base, [Blood v0.0.24](https://github.com/anomalyco/blood/releases/tag/v0.0.24). [`dev`](https://github.com/cardotrejos/blood-esp32/tree/dev) is a separate snapshot of upstream development. See [how to check an update](https://github.com/cardotrejos/tinta/blob/main/docs/blood.md).
 
 <div align="center">
 
@@ -202,12 +202,12 @@ service Users {
     fn get(id: i64) -> User
 }
 
-layer UsersLive: Users {
+layer Users.Live: Users {
     fn get(id: i64) -> User { User { id, name: "Ada" } }
 }
 
 test "get a user" {
-    provide { UsersLive, Users.Http.App, http.Call.Loopback } {
+    provide { Users.Live, Users.Http.App, http.Call.Loopback } {
         assert Users.Http.Client { base: "http://local" }.get(42)?.name == "Ada"
     }
 }

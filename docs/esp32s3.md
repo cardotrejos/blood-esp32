@@ -16,19 +16,19 @@ to exhaustive matches when updating packages from the four-variant release.
 
 ## Build the compiler
 
-The v0.0.23 release compiler checks the exact shape of `std.os.Os`. Build an
+The v0.0.24 release compiler checks the exact shape of `std.os.Os`. Build an
 intermediate compiler with the five-variant validator and target attribute
 reader against the original standard library. Then build this fork and seal its standard library.
 Use each compiler with its matching standard library. The [Tinta build script](https://github.com/cardotrejos/tinta/blob/main/scripts/native.sh)
 performs the same steps on Apple Silicon. For a manual build, start in a full
-checkout of the `feat/xtensa-esp32s3` branch with a v0.0.23 seed on your path.
+checkout of the `feat/xtensa-esp32s3` branch with a v0.0.24 seed on your path.
 
 ```sh
 set -e
 work="$(mktemp -d)"
 seed="$(command -v blood)"
 mkdir -p "$work/bootstrap"
-git archive 8627426a8a0cd46dd0b583fb7ea297da7ea0eb06 | tar -xf - -C "$work/bootstrap"
+git archive d43fb321d47dc266eaf413d7fb2eafc5b486f822 | tar -xf - -C "$work/bootstrap"
 unset BLOOD_CC BLOOD_CPU
 export BLOOD_STD_STORE=0
 (cd "$work/bootstrap" && "$seed" build --dev blood.drive.main -o "$work/bridge")
