@@ -746,10 +746,11 @@ test "a const batch arena restore keeps the slice an earlier const baked" {
 }
 
 /// `const_batch` and `eval_trace_with` must honor the caller's `ptr_width` rather than defaulting
-/// to `B64`, and `interp_guest_ptr_width` must map wasm32 triples to `B32`.
+/// to `B64`. Triple and OS-tag lookups must agree with the target profile.
 test "const_batch and eval_trace_with preserve distinct B32 and B64 ptr_width" {
     assert interp_guest_ptr_width("wasm32-unknown-unknown") is compiler.PtrWidth.B32
     assert interp_guest_ptr_width("wasm32-wasip1") is compiler.PtrWidth.B32
+    assert interp_guest_ptr_width("xtensa-esp-unknown-elf") is compiler.PtrWidth.B32
     assert interp_guest_ptr_width("x86_64-unknown-linux-gnu") is compiler.PtrWidth.B64
     let sz_op = compiler.BirOp.TypeSize { dst: 0, ty: 3, query: compiler.LayoutQuery.Size }
     let check_ops: Vec<compiler.BirOp> = [
@@ -771,11 +772,17 @@ test "const_batch and eval_trace_with preserve distinct B32 and B64 ptr_width" {
     assert eval_trace_with(m, 0, [], budget, Option<u8>.None, compiler.PtrWidth.B32, mut cap32, Option<u64>.None) is TraceAnswer.Ok { .. }
     let cap64 = TraceCapture {}
     assert eval_trace_with(m, 0, [], budget, Option<u8>.None, compiler.PtrWidth.B64, mut cap64, Option<u64>.None) is TraceAnswer.Trap { trap, .. } && trap.kind is compiler.BirTrapKind.AssertionFailed
-    // `eval_verdict_deadline` (via `eval_test_fn`) derives `PtrWidth.B32` for wasm32 `target_os = Some(3u8)`.
-    assert eval_test_fn(m.clone(), 0, [], budget, Option<u8>.Some(3u8)) is TestVerdict.Pass { .. }
-    assert eval_test_fn(m.clone(), 0, [], budget, Option<u8>.Some(0u8)) is TestVerdict.Fail { kind: compiler.BirTrapKind.AssertionFailed, .. }
+    // A profile can share an OS tag only if this four-byte size check yields the same verdict.
+    for profile in compiler.TARGET_PROFILES {
+        let verdict = eval_test_fn(m, 0, [], budget, Option<u8>.Some(profile.os_tag()))
+        if profile.ptr_width is .B32 {
+            assert verdict is TestVerdict.Pass { .. }
+        } else {
+            assert verdict is TestVerdict.Fail { kind: compiler.BirTrapKind.AssertionFailed, .. }
+        }
+    }
     assert eval_test_fn(m, 0, [], budget, Option<u8>.None) is TestVerdict.Fail { kind: compiler.BirTrapKind.AssertionFailed, .. }
-    // Verify `size_of<fn()>` (`2 * p`) is 8 under wasm32 `target_os = Some(3u8)` and 16 on 64-bit targets.
+    // A function value occupies two pointers, eight bytes on both wasm32 and ESP32-S3.
     let ms = interp_module([interp_function(0, [interp_block(0, [
         compiler.BirOp.TypeSize { dst: 0, ty: 3, query: compiler.LayoutQuery.Size },
         interp_u(1, 8),
@@ -784,7 +791,8 @@ test "const_batch and eval_trace_with preserve distinct B32 and B64 ptr_width" {
         compiler.BirOp.TestCheck { site: 3, ok: 2 },
     ], interp_ret(0))], [0, 0, 1, 0], [], [])])
     ms.types.push(compiler.BirTypeNode.Fn { params: [], ret: 0 })
-    assert eval_test_fn(ms.clone(), 0, [], budget, Option<u8>.Some(3u8)) is TestVerdict.Pass { .. }
+    assert eval_test_fn(ms, 0, [], budget, Option<u8>.Some(3u8)) is TestVerdict.Pass { .. }
+    assert eval_test_fn(ms, 0, [], budget, Option<u8>.Some(compiler.target_os_tag(.XtensaEsp32s3))) is TestVerdict.Pass { .. }
     assert eval_test_fn(ms, 0, [], budget, Option<u8>.Some(1u8)) is TestVerdict.Fail { kind: compiler.BirTrapKind.AssertionFailed, .. }
 }
 
