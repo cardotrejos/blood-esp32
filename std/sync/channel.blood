@@ -378,7 +378,7 @@ pub fn Channel.new<T: ?Discard + std.Portable>(cap: u64) -> Channel<T> {
     let off = chan_off<T>();
     let ptr = shared_alloc_box(off, std.mem.size_of<ChanCell<T>>());
     let align_t = std.mem.align_of<T>();
-    let rp: u64 = if std.perf.steps() == 0 && std.os.target_os() != 3 && cap > 0 && cap <= RING_MAX_CAP && (cap & (cap - 1)) == 0 && align_t <= 16 {
+    let rp: u64 = if std.perf.steps() == 0 && std.os.target_os() < 3 && cap > 0 && cap <= RING_MAX_CAP && (cap & (cap - 1)) == 0 && align_t <= 16 {
         let vo = ring_align_up(8, align_t);
         let raw_s = ring_align_up(vo + std.mem.size_of<T>(), 16);
         let stride = if cap <= 64 && raw_s < 128 { 128 } else { raw_s };
@@ -796,12 +796,12 @@ priv fn chan_spin_until_changed(seq_a: u64, seq: u32) -> bool {
 
 /// Whether bounded user-space spinning is profitable (native execution only, skipping single-core,
 /// oversubscribed (`pool_p_held_relaxed > eff`), or Clotmon-suppressed (`POOL_SPIN_SUPPRESS_OFF != 0`)
-/// pools and WASM; does not call `pool_page` or any syscall so VM fiber purity is preserved).
+/// pools and freestanding targets). Avoiding `pool_page` and syscalls preserves VM fiber purity.
 /// Treats uninitialized `ROOT_POOL_CPUS == 0` conservatively as unknown (no spin) unless a running
 /// pool page reports effective target `> 1` (mirroring `pool_target_on`).
 @inline
 priv fn chan_can_spin() -> bool {
-    if std.perf.steps() != 0 || std.os.target_os() == 3 { return false }
+    if std.perf.steps() != 0 || std.os.target_os() >= 3 { return false }
     let cpus = std.rt.atomic_load_at<u64>(std.rt.root_at(std.rt.ROOT_POOL_CPUS), Ordering.Relaxed);
     if cpus == 1 { return false }
     let page = std.rt.atomic_load_at<u64>(std.rt.root_at(std.rt.ROOT_POOL_PAGE), Ordering.Relaxed);
@@ -1444,7 +1444,7 @@ priv fn ring_clamp_cap(n: u64, cap: u64) -> u64 {
 /// `max_lo <= c(t_p)` at some sample instant `t_p` and `min_hi >= c(t_q)` at some sample instant
 /// `t_q` within this call, and `c` steps by `±1` per `SeqCst` update: exiting on `h2 == h1`,
 /// `t2 == t1`, or `max_lo >= min_hi` (returning `min_hi` by discrete IVT) always returns an exact
-/// occupancy observed during the call. Only called when `rp != 0` (never on VM or WASM).
+/// occupancy observed during the call. Only called when `rp != 0` (never in the VM or on freestanding targets).
 priv fn ring_len_snapshot(rp: u64) -> (u64, bool) {
     let head_a: u64 = rp + RING_HEAD_OFF;
     let tail_a: u64 = rp + RING_TAIL_OFF;
@@ -2196,7 +2196,7 @@ priv fn chan_recv_timeout<T: ?Discard + std.Portable>(a: ChanAddrs, rp: u64, tim
     // Check `std.perf.steps() == 0` (matching `Channel.new`) instead of `std.rt.fibers_active()`:
     // under the BIR VM `fibers_active()` spawns and joins a probe fiber, which would yield and
     // consume a fiber slot before delivering an already-ready or closed channel.
-    let native_timed = timeout_ns != 0 && std.perf.steps() == 0 && std.os.target_os() != 3
+    let native_timed = timeout_ns != 0 && std.perf.steps() == 0 && std.os.target_os() < 3
     let init_wait: RingWait = if native_timed { .Unstarted(timeout_ns) } else { .Immediate }
     let (first_probe, after_first) = chan_recv_probe_until<T>(a, rp, init_wait)
     match first_probe {
@@ -2249,8 +2249,8 @@ priv fn chan_recv_timeout<T: ?Discard + std.Portable>(a: ChanAddrs, rp: u64, tim
             if move step is std.Option.Some { value } { break value }
         }
     }
-    // On WASM, `park_u32_timeout` returns immediately and `monotonic_ns` stays 0.
-    if std.os.target_os() == 3u8 {
+    // On freestanding targets, `park_u32_timeout` returns immediately and `monotonic_ns` stays 0.
+    if std.os.target_os() >= 3u8 {
         return std.Result<T, RecvTimeoutError>.Err { error: RecvTimeoutError.Timeout }
     }
     let init_budget = match ring_wait_start(after_first) {

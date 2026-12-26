@@ -97,7 +97,7 @@ pub const std.os.RENAME_EXCL: u32 = 4u32;
 pub fn std.os.current_pid() -> u32 {
     if std.os.target() is .Windows {
         provide { std.rt.WinKernelSys } { std.rt.WinKernelSys.get_current_process_id() }
-    } else if std.os.target() is .Wasm {
+    } else if std.os.target() is .Wasm | .BareMetal {
         0u32
     } else {
         provide { std.sys.FsSys } { std.sys.FsSys.getpid() }.to_u32()
@@ -436,7 +436,7 @@ pub fn std.os.exchange(from: str, to: str) needs { std.os.Libc } fails { std.os.
     if std.os.target() is .Windows {
         fail std.os.Errno { code: std.os.ENOTSUP }
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.os.Errno { code: std.os.ENOSYS }
     };
     if std.text.find_byte_in(from, 0u64, from.len, 0u8) < from.len
@@ -658,7 +658,7 @@ priv fn flock_u64_mut_slice_ptr(mut s: [u64]) -> u64 = @intrinsic("rt_slice_ptr"
 /// `F_OFD_GETLK`, `l_pid = 0`) over an 8-byte-aligned stack `struct flock` on Linux (`32`B)
 /// and Darwin (`24`B). Contention (`EACCES` or `EAGAIN`) always reports `EAGAIN`.
 priv fn posix_range_lock(raw: i32, start: u64, len: u64, kind: u8) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target() is .Windows | .Wasm {
+    if std.os.target() is .Windows | .Wasm | .BareMetal {
         fail std.os.Errno { code: std.os.ENOSYS }
     };
     if start > std.sys.MAX_FILE_LEN || len == 0u64 || len > std.sys.MAX_FILE_LEN - start {
@@ -709,7 +709,7 @@ pub fn std.os.flock(fd: std.os.Fd, mode: std.os.FlockMode) needs { std.os.Libc }
         std.rt.win_flock(fd.borrow().raw_fd(), mode)?;
         return
     };
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.os.Errno { code: std.os.ENOSYS }
     };
     let raw: i32 = fd.borrow().raw_fd();
@@ -1124,7 +1124,7 @@ priv fn fs_mmap_shm_ro_fd(fd: std.os.Fd) -> std.SharedReadMap needs { std.os.Lib
 /// process-wide view table is full (the pages are unmapped first); or the host error. An empty
 /// writable file maps as the empty map.
 pub fn std.sys.mmap_shm_rw_fd(fd: std.os.Fd) -> std.SharedReadWriteMap needs { std.sys.Fs } fails { std.sys.IoError } {
-    if std.os.target() is .Windows | .Wasm { fail std.sys.io_of(std.os.ENOSYS, "") };
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.sys.io_of(std.os.ENOSYS, "") };
     let native: std.sys.NativeFileFd = match std.sys.Fs.native_fd(fd) {
         Option.Some(value) => value,
         Option.None => fail std.sys.io_of(std.os.ENOSYS, ""),

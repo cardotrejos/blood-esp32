@@ -596,7 +596,7 @@ pub fn std.perf.wait4_rusage(pid: i32) -> (std.sys.Exit, std.perf.RusageDelta) n
     if std.os.target() is .Windows {
         fail std.os.Errno { code: std.os.ENOSYS }
     }
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.os.Errno { code: std.os.ENOSYS }
     }
     let st: std.sys.SpawnStatus = std.sys.SpawnStatus { value: 0i32 }
@@ -751,7 +751,7 @@ pub fn std.perf.peak_rss_bytes() -> Option<u64> {
             .None => Option.None,
         }
     }
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         return .None
     }
     if std.os.linux() {

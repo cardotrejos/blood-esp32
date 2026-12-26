@@ -51,7 +51,7 @@ namespace compiler;
 /// still call `@__blood_trap_guard_reset()` but omit the `_setjmp` boundary. A freestanding/wasm
 /// library traps with `unreachable` and has no host process.
 pub fn cdylib_firewall(mode: RtMode, target: LlvmTarget) -> bool {
-    mode is RtMode.Library && !target_is_wasm(target)
+    mode is RtMode.Library && !target_is_wasm(target) && !target_is_freestanding(target)
 }
 
 /// Whether a target has a native thread-exit destructor hook that allocating code registers via

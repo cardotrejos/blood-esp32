@@ -260,7 +260,7 @@ priv fn std.rt.uname_arch_word() -> u64 {
         provide { std.rt.WinRtSys } { std.rt.WinRtSys.get_native_system_info(mut info) }
         let w_arch = (info.oem_id & 0xFFFF).to_u16()
         std.rt.win_proc_arch_word(w_arch)
-    } else if std.os.target() is .Wasm {
+    } else if std.os.target() is .Wasm | .BareMetal {
         0
     } else {
         let name = std.os.UtsName { bytes: [0; 1536] }

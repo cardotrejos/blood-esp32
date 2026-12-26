@@ -68,7 +68,7 @@ priv fn darwin_kqueue_retry() -> i32 needs { std.os.KqueueSys } fails { std.sys.
 
 /// Retries `fcntl(fd, F_SETFD, FD_CLOEXEC)` across `EINTR`.
 priv fn set_cloexec_retry(fd: i32) -> i32 needs { std.os.Libc } {
-    if std.os.target() is .Windows | .Wasm { return std.os.ENOSYS }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { return std.os.ENOSYS }
     try {
         std.sys.close_on_exec(fd)?
         0

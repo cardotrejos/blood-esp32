@@ -14,7 +14,7 @@ pub const std.os.AF_UNIX: i32 = 1;
 
 /// Longest pathname a Unix-domain `sockaddr_un` carries with its trailing NUL: `107` on Linux
 /// (`sun_path[108]`) and `103` on macOS (`sun_path[104]`); `0` on unsupported targets.
-pub const std.os.UNIX_PATH_MAX: u64 = match std.os.target() { .Linux => 107, .MacOs => 103, .Windows | .Wasm => 0 };
+pub const std.os.UNIX_PATH_MAX: u64 = match std.os.target() { .Linux => 107, .MacOs => 103, .Windows | .Wasm | .BareMetal => 0 };
 
 /// Linux `SO_PEERCRED` (`<sys/socket.h>`): the kernel's `struct ucred` peer credentials.
 priv const UNIX_SO_PEERCRED: i32 = 17;

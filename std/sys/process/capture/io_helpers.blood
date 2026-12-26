@@ -87,7 +87,7 @@ priv fn io_close_stdin(
 ) needs { std.sys.Process } {
     if std.os.target() is .Windows {
         winp_finalize_write_pipe(mut win.stdin_pipe)
-    } else if !(std.os.target() is .Wasm) {
+    } else if !(std.os.target() is .Wasm | .BareMetal) {
         provide { std.os.Libc } {
             pipe_close_poller_quiet(mut poller)
             close_write(mut stdin)
@@ -111,7 +111,7 @@ priv fn io_close_stream_read(
 }
 
 priv fn io_sleep_step(step_ns: u64) {
-    if std.os.target() is .Windows | .Wasm || step_ns == 0u64 {
+    if std.os.target() is .Windows | .Wasm | .BareMetal || step_ns == 0u64 {
         return
     }
     let slice: u64 = std.rt.pool_host_wait_slice_ns()
@@ -233,7 +233,7 @@ priv fn io_read_stream(
     mut into: std.bytes.Bytes,
     timeout_ns: std.Option<u64>,
 ) -> u64 fails { std.sys.IoError } {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, program)
     }
     if std.os.target() is .Windows {

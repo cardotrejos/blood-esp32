@@ -497,7 +497,7 @@ pub fn std.os.BorrowedDirFd.rename_at_bytes(old_dir: std.os.BorrowedDirFd, old_r
     needs { std.os.Libc }
     fails { std.os.Errno }
 {
-    if std.os.target() is .Windows | .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { fail std.os.Errno { code: std.os.ENOSYS } }
     let b1: std.bytes.Bytes = heap_cpath_buf(old_rel)?
     let b2: std.bytes.Bytes = heap_cpath_buf(new_rel)?
     renameat_cpath_raw(old_dir.raw_fd(), cpath_in_bytes(b1, 0u64, old_rel.len)?, new_dir.raw_fd(), cpath_in_bytes(b2, 0u64, new_rel.len)?)?
@@ -555,7 +555,7 @@ pub fn std.os.DirFd.fstatat_bytes(dir: std.os.DirFd, rel: [u8], flags: i32) -> s
 /// [[std.os.X_OK]] for `-t x`). A POSIX `faccessat(AT_EACCESS)` probe, so a mode bit another
 /// identity owns is never mistaken for this user's permission; Windows answers `false`.
 pub fn std.os.BorrowedDirFd.access_bytes(dir: std.os.BorrowedDirFd, rel: [u8], mode: i32) -> bool needs { std.os.Libc } {
-    if std.os.target() is .Windows | .Wasm { return false }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { return false }
     let raw_dir: i32 = dir.raw_fd()
     try {
         with_cpath_bytes<bool>(rel, |p: RawCPath| -> bool {

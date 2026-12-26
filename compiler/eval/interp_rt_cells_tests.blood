@@ -61,16 +61,17 @@ test "rt cells: current_tid and target_os gap outside a program run" {
     assert try { let _ = run(o, 0, [], mut h2, Budget { max_steps: 100 })?; false } catch { Gap { what } => what == "op TargetOs", Trap { .. } => false }
 }
 
-test "TargetOs and TargetLinux preserve Linux/macOS/Windows/WASM tags without collapsing non-Linux to macOS" {
+test "TargetOs preserves all five OS tags and only Linux sets TargetLinux" {
     assert interp_guest_os("x86_64-unknown-linux-gnu") == Option<u8>.Some(0u8)
     assert interp_guest_os("arm64-apple-darwin") == Option<u8>.Some(1u8)
     assert interp_guest_os("x86_64-pc-windows-msvc") == Option<u8>.Some(2u8)
     assert interp_guest_os("aarch64-pc-windows-msvc") == Option<u8>.Some(2u8)
     assert interp_guest_os("wasm32-unknown-unknown") == Option<u8>.Some(3u8)
+    assert interp_guest_os("xtensa-esp-unknown-elf") == Option<u8>.Some(4u8)
     let m_os = interp_module([interp_function(0, [interp_block(0, [compiler.BirOp.TargetOs { dst: 0 }], interp_ret(0))], [0], [], [])])
     let m_ln = interp_module([interp_function(0, [interp_block(0, [compiler.BirOp.TargetLinux { dst: 0 }], interp_ret(0))], [1], [], [])])
     m_ln.types.push(compiler.BirTypeNode.Bool)
-    for os in [0u8, 1u8, 2u8, 3u8] {
+    for os in [0u8, 1u8, 2u8, 3u8, 4u8] {
         let h = heap_new()
         let ans = eval_run(m_os, 0, [], mut h, EvalRun { budget: Budget { max_steps: 64 }, target_os: Option<u8>.Some(os) })?
         assert eval_bits(ans.value)? == os.to_u64()
@@ -162,7 +163,7 @@ test "rt_str_parts gaps in the VM" {
     assert try { let _ = run(m, 0, [], mut h, Budget { max_steps: 100 })?; false } catch { Gap { what } => what.contains("raw memory"), Trap { .. } => false }
 }
 
-test "BIR VM evaluates TargetOs (u8 and Enum) and TargetLinux accurately for Linux, MacOs, Windows, and Wasm" {
+test "BIR VM agrees on raw and enum TargetOs values for desktop, WebAssembly and bare metal" {
     assert interp_guest_os("x86_64-unknown-linux-gnu") == Option.Some(0u8)
     assert interp_guest_os("aarch64-apple-darwin") == Option.Some(1u8)
     assert interp_guest_os("arm64-apple-darwin24.0.0") == Option.Some(1u8)
@@ -170,6 +171,7 @@ test "BIR VM evaluates TargetOs (u8 and Enum) and TargetLinux accurately for Lin
     assert interp_guest_os("aarch64-pc-windows-msvc") == Option.Some(2u8)
     assert interp_guest_os("wasm32-unknown-unknown") == Option.Some(3u8)
     assert interp_guest_os("wasm32-wasip1") == Option.Some(3u8)
+    assert interp_guest_os("xtensa-esp-unknown-elf") == Option.Some(4u8)
     assert interp_guest_os("not-a-target") is Option.None
 
     // 1. Raw u8 TargetOs + TargetLinux
@@ -183,7 +185,7 @@ test "BIR VM evaluates TargetOs (u8 and Enum) and TargetLinux accurately for Lin
     ])
     m_enum.types.push(compiler.BirTypeNode.Enum { def: 0 })
 
-    for os_tag in [0u8, 1u8, 2u8, 3u8] {
+    for os_tag in [0u8, 1u8, 2u8, 3u8, 4u8] {
         let h1 = heap_new()
         let r_u8 = eval_run_indexed(m_u8, eval_callees(m_u8), 0, [], mut h1, EvalRun { budget: Budget { max_steps: 100 }, target_os: Option.Some(os_tag) })?
         assert eval_bits(r_u8.value)? == os_tag.to_u64()

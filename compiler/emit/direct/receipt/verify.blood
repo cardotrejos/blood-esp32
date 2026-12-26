@@ -394,6 +394,7 @@ priv fn verify_write_quarantine(
         .Linux | .MacOs => ()
         .Windows => return .Err("unsupported on windows")
         .Wasm => return .Err("unsupported on wasm")
+        .BareMetal => return .Err("unsupported on bare metal")
     }
     let objs_fd = try {
         emit_open_real_dir(objs_dir)?

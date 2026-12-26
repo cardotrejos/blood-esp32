@@ -169,11 +169,11 @@ test "op_memory_class classifies volatile accesses as Impure" {
 }
 
 test "volatile_width_ok checks every TargetArch exhaustively" {
-    let arches: Vec<TargetArch> = [.Aarch64, .X86_64, .Wasm32]
+    let arches: Vec<TargetArch> = [.Aarch64, .X86_64, .Wasm32, .Xtensa]
     let widths: Vec<AtomWidth> = [.U8, .U16, .U32, .U64]
     for arch in arches {
         for w in widths {
-            assert volatile_width_ok(arch, w)
+            assert volatile_width_ok(arch, w) == !(arch is .Xtensa && w is .U64)
         }
     }
     let targets: Vec<LlvmTarget> = [.Aarch64Linux, .X86_64Linux, .Wasm32Unknown]

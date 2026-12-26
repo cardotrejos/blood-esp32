@@ -155,7 +155,7 @@ priv shareable extern service GuardPageSys {
 @inline
 @overflow(trap)
 priv fn guard_protect_posix(addr: u64, bytes: u64, prot: i32) -> bool {
-    if std.os.target() is .Windows || std.os.target() is .Wasm { false }
+    if std.os.target() is .Windows || std.os.target() is .Wasm | .BareMetal { false }
     else { provide { std.rt.RtSys } { std.rt.RtSys.mprotect(addr, bytes, prot) == 0 } }
 }
 
@@ -170,7 +170,7 @@ priv fn guard_commit(addr: u64, bytes: u64) -> bool {
         win_opt_ptr_raw(provide { std.rt.WinRtSys } {
             std.rt.WinRtSys.virtual_alloc(win_opt_ptr(addr), bytes, WIN_MEM_COMMIT, WIN_PAGE_READWRITE)
         }) != 0u64
-    } else if std.os.target() is .Wasm {
+    } else if std.os.target() is .Wasm | .BareMetal {
         false
     } else {
         // Call direct helpers instead of passing closures (as `guard_tests.blood` does) to avoid
@@ -192,7 +192,7 @@ priv fn guard_commit(addr: u64, bytes: u64) -> bool {
 priv fn guard_release(addr: u64, bytes: u64) {
     let ok: bool = if std.os.target() is .Windows {
         provide { std.rt.WinRtSys } { std.rt.WinRtSys.virtual_free(win_opt_ptr(addr), bytes, WIN_MEM_DECOMMIT) != 0i32 }
-    } else if std.os.target() is .Wasm {
+    } else if std.os.target() is .Wasm | .BareMetal {
         true
     } else {
         provide { std.rt.RtSys } {
@@ -273,7 +273,7 @@ pub fn guard_knobs_word(env: u64) -> u64 {
 /// thread, so no reader ever walks an `environ` a worker is changing.
 @overflow(trap)
 priv fn guard_fallback_env() -> u64 {
-    if std.os.target() is .Wasm { return 0u64 }
+    if std.os.target() is .Wasm | .BareMetal { return 0u64 }
     if (tls_get(TLS_FLAGS) & POOL_WORKER_BIT) != 0u64 || pool_state() != POOL_IDLE || host_multi_threaded() { 0u64 }
     else { rt_knob_env(rt_state_get(STATE_ENVIRON), rt_env_secure()) }
 }
@@ -284,7 +284,7 @@ priv fn guard_fallback_env() -> u64 {
 /// that discard pages ([[slab_release]]) fail closed on `0`.
 @overflow(trap)
 priv fn rt_page_bytes() -> u64 {
-    if std.os.target() is .Wasm { return 0u64 }
+    if std.os.target() is .Wasm | .BareMetal { return 0u64 }
     let cached: u64 = rt_atomic_load_u64(root_at(ROOT_PAGE_BYTES), 0u64)
     if cached != 0u64 { return cached }
     let pg: u64 = if std.os.target() is .Windows {
@@ -508,7 +508,7 @@ priv fn guard_vault_open_into(out_a: u64) -> u64 {
 /// The vault, mapped on first use: the `GuardCtl` page when it is ready, else `0`.
 @overflow(trap)
 pub fn guard_ensure() -> u64 {
-    if std.os.target() is .Wasm { return 0u64 }
+    if std.os.target() is .Wasm | .BareMetal { return 0u64 }
     let state_at: u64 = root_at(ROOT_GUARD_STATE)
     let ctl_at: u64 = root_at(ROOT_GUARD_CTL)
     loop (spins: u64 = 0u64) {
@@ -556,7 +556,7 @@ pub fn guard_ensure() -> u64 {
 @inline
 @overflow(trap)
 priv fn guard_ready_ctl() -> u64 {
-    if std.os.target() is .Wasm { return 0u64 }
+    if std.os.target() is .Wasm | .BareMetal { return 0u64 }
     if std.rt.atomic_load_at<u32>(root_at(ROOT_GUARD_STATE), std.sync.Ordering.Acquire) != GUARD_STATE_READY {
         return 0u64
     }

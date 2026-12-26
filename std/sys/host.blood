@@ -148,7 +148,7 @@ pub layer std.sys.Env.Snapshot: std.sys.Env {
 priv fn sys_hostname() -> str fails { std.sys.IoError } {
     if std.os.target() is .Windows {
         win_hostname()?
-    } else if std.os.target() is .Wasm {
+    } else if std.os.target() is .Wasm | .BareMetal {
         fail std.sys.io_of(std.os.ENOSYS, "")
     } else {
         let name: std.os.UtsName = std.os.UtsName { bytes: [0; 1536] };
@@ -264,7 +264,7 @@ priv fn stdio_read_cap(into: std.bytes.Bytes, max_bytes: u64) -> u64 {
 }
 
 priv fn stdio_enter_blocking() -> std.rt.BlockToken {
-    if std.os.target() is .Wasm {
+    if std.os.target() is .Wasm | .BareMetal {
         std.rt.block_token_none()
     } else {
         std.rt.enter_blocking(std.rt.BlockKind.Syscall)

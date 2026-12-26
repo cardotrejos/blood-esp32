@@ -55,7 +55,7 @@ priv fn constraint_kind_of_ext(code: i32) -> Option<ConstraintKind> {
 priv fn posix_edquot() -> Option<i32> {
     match std.os.target() {
         .Linux => .Some(122),
-        .MacOs | .Wasm => .Some(69),
+        .MacOs | .Wasm | .BareMetal => .Some(69),
         .Windows => .None,
     }
 }

@@ -2,22 +2,23 @@
 /// and `Errno`. Callers declare `needs { std.os.Libc }`; production code wires `provide { std.os.Libc }`,
 /// and tests wire a fake layer so they stay pure, deterministic and cacheable.
 ///
-/// `std.os.linux()` returns `true` on Linux and `false` on macOS, Windows and WASM. Use
-/// [[std.os.target]] to distinguish all four. The interpreter answers for its host and a native
+/// `std.os.linux()` returns `true` on Linux and `false` on macOS, Windows, WASM and bare metal. Use
+/// [[std.os.target]] to distinguish them. The interpreter answers for its host and a native
 /// build for its target, so OS constants and C layouts follow the binary and `std` hashes the
 /// same across targets.
 namespace std;
 
 pub fn std.os.linux() -> bool = @intrinsic("target_linux");
 
-/// The operating system this build targets. Variant tag order (`0..=3`) matches
-/// `@target(os = ...)` mask bits (`0..=3`) and `std.os.target_os()`.
+/// The operating system this build targets. Variant tag order (`0..=4`) matches
+/// `@target(os = ...)` mask bits (`0..=4`) and `std.os.target_os()`.
 @derive(std.Eq, std.Ord, std.Hash, std.Show, bind.Pack, Copy)
 pub enum std.os.Os {
     Linux,
     MacOs,
     Windows,
     Wasm,
+    BareMetal,
 }
 
 /// Which OS this build targets as a typed `std.os.Os`. Lowered directly to `BirOp.TargetOs`
@@ -25,18 +26,21 @@ pub enum std.os.Os {
 /// and `std.os.target() == .Windows` before `@target(os = ...)` reachability checks.
 pub fn std.os.target() -> std.os.Os = @intrinsic("target_os_enum");
 
-/// Which OS this build targets as a raw tag: `0` Linux, `1` macOS, `2` Windows, `3` WASM.
+/// Which OS this build targets as a raw tag: `0` Linux, `1` macOS, `2` Windows, `3` WASM, `4` bare metal.
+/// Tags below 3 have a hosted desktop runtime. Wasm and bare-metal programs take the
+/// portable allocation path, which does not assume POSIX or Windows calls are available.
 /// Prefer `std.os.target()` for typed checks; lowered directly to `BirOp.TargetOs` so `Emit`'s
 /// `prune_target_blocks` also folds `std.os.target_os() == 1u8` (and `!= 1u8`) before
 /// `@target(os: ...)` reachability checks.
 pub fn std.os.target_os() -> u8 = @intrinsic("target_os");
 
-/// Maps a raw `std.os.target_os()` tag (`0` Linux, `1` macOS, `2` Windows, else WASM) to `std.os.Os`.
+/// Maps a raw `std.os.target_os()` tag (`0` Linux, `1` macOS, `2` Windows, `4` bare metal, else WASM) to `std.os.Os`.
 priv fn os_from_tag(tag: u8) -> std.os.Os {
     match tag {
         0u8 => std.os.Os.Linux,
         1u8 => std.os.Os.MacOs,
         2u8 => std.os.Os.Windows,
+        4u8 => std.os.Os.BareMetal,
         _ => std.os.Os.Wasm,
     }
 }
@@ -76,6 +80,9 @@ pub fn std.os.os_names(os: std.os.Os) -> std.os.OsNames {
         },
         .Windows => std.os.OsNames {
             exe_suffix: ".exe", test_bin_suffix: ".exe", dll_prefix: "", dll_suffix: ".dll", null_device: "NUL",
+        },
+        .BareMetal => std.os.OsNames {
+            exe_suffix: ".elf", test_bin_suffix: ".elf", dll_prefix: "", dll_suffix: "", null_device: "",
         },
         .Wasm => std.os.OsNames {
             exe_suffix: "", test_bin_suffix: ".bin", dll_prefix: "lib", dll_suffix: ".so", null_device: "/dev/null",

@@ -1225,7 +1225,7 @@ test "Net.listen supports ListenOptions and rest forwarding wrappers on IPv4 and
     provide { std.sys.Net.Live } {
         provide { ForwardListenNet } {
             match std.os.target() {
-                .Wasm => {
+                .Wasm | .BareMetal => {
                     assert listen_err_kind(v4_0, std.sys.ListenOptions { backlog: 16 }) == .Some(std.sys.io_of(std.os.ENOSYS, "").kind)
                 },
                 .Windows => {
@@ -1312,7 +1312,7 @@ test "Net.listen v6_only sets IPV6_V6ONLY on IPv6, rejects IPv4, and SimNet reje
     let v6_0: std.sys.SocketAddr = std.sys.SocketAddr.localhost_v6(0u16)
     let v6_true: std.sys.ListenOptions = std.sys.ListenOptions { backlog: 8, v6_only: .Some(true) }
     assert std.os.IPPROTO_IPV6 == 41i32
-    assert std.os.IPV6_V6ONLY == match std.os.target() { .Linux => 26i32, .MacOs | .Windows => 27i32, .Wasm => 0i32 }
+    assert std.os.IPV6_V6ONLY == match std.os.target() { .Linux => 26i32, .MacOs | .Windows => 27i32, .Wasm | .BareMetal => 0i32 }
 
     let state: std.sync.Shared<std.sync.Mutex<ListenProbeState>> = listen_probe_new()
     defer std.sync.Shared.release_mutex<ListenProbeState>(move state)
@@ -1337,7 +1337,7 @@ test "Net.listen v6_only sets IPV6_V6ONLY on IPv6, rejects IPv4, and SimNet reje
 
     provide { std.sys.Net.Live } {
         provide { ForwardListenNet } {
-            if std.os.target() is .Wasm {
+            if std.os.target() is .Wasm | .BareMetal {
                 assert listen_err_kind(v4_0, v6_true) == .Some(std.sys.io_of(std.os.ENOSYS, "").kind)
                 return
             }
@@ -1456,7 +1456,7 @@ test "Net.Live set_mark sets Linux SO_MARK or fails NotPermitted; unsupported el
                 defer std.sys.Net.close_quiet(move tcp)
                 assert set_mark_err_kind(tcp, 0x42u32) == want_noopt
             },
-            .Wasm => {
+            .Wasm | .BareMetal => {
                 assert std.os.SO_MARK == 0i32
                 let bad: std.os.Fd = std.os.from_raw(-1i32)
                 defer { let _ = std.os.into_raw(move bad) }
@@ -1516,7 +1516,7 @@ test "Net set_mark defaults to ENOTSUP without touching Net.Live and supports ov
                     defer { let _ = std.os.into_raw(move bad) }
                     assert set_mark_err_kind(bad, 1u32) == .Some(std.sys.io_of(std.os.ENOPROTOOPT, "").kind)
                 },
-                .Wasm => {
+                .Wasm | .BareMetal => {
                     let bad: std.os.Fd = std.os.from_raw(-1i32)
                     defer { let _ = std.os.into_raw(move bad) }
                     assert set_mark_err_kind(bad, 1u32) == .Some(std.sys.io_of(std.os.ENOSYS, "").kind)
@@ -1529,7 +1529,7 @@ test "Net set_mark defaults to ENOTSUP without touching Net.Live and supports ov
 test "Net.Live set_broadcast toggles SO_BROADCAST on a UDP socket" {
     provide { std.sys.Net.Live } {
         match std.os.target() {
-            .Wasm => {
+            .Wasm | .BareMetal => {
                 assert std.os.SO_BROADCAST == 32i32
                 let bad: std.os.Fd = std.os.from_raw(-1i32)
                 defer { let _ = std.os.into_raw(move bad) }

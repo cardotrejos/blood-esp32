@@ -80,7 +80,7 @@ priv fn os_errno(idx: u64) -> i32 {
     match std.os.target() {
         .Windows => ERRNO_SPECS[idx].windows,
         .Linux => ERRNO_SPECS[idx].linux,
-        .MacOs | .Wasm => ERRNO_SPECS[idx].macos,
+        .MacOs | .Wasm | .BareMetal => ERRNO_SPECS[idx].macos,
     }
 }
 

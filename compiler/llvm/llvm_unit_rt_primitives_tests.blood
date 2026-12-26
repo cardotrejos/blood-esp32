@@ -375,10 +375,10 @@ test "an OS test with no foreign call declares the assertion trap its pruned blo
     }
 }
 
-/// Builds a BIR module with a 4-variant unit-only enum (`Os`: Linux=0, MacOs=1, Windows=2, Wasm=3)
+/// Builds a BIR module with a 5-variant unit-only enum (`Os`: Linux=0, MacOs=1, Windows=2, Wasm=3, BareMetal=4)
 /// and one function whose body dispatches on `BirOp.TargetOs` (typed as `BirTypeNode.Enum { def: 1 }`)
 /// in one of three shapes:
-/// - `0`: `match std.os.target() { .Linux => ..., .MacOs => ..., .Windows => ..., .Wasm => ... }`
+/// - `0`: `match std.os.target() { .Linux => ..., .MacOs => ..., .Windows => ..., .Wasm => ..., .BareMetal => ... }`
 /// - `1`: `std.os.target() is .Windows` (join through `BirSlotKind.Temp`, then `Branch`)
 /// - `2`: `std.os.target() == .Windows` (`ExtractEnumTag` + `MakeEnum(2)` + `ExtractEnumTag` + `Binary.Eq`)
 priv fn rtp_os_enum_wire(target: str, shape: u8) -> BirWire {
@@ -393,6 +393,7 @@ priv fn rtp_os_enum_wire(target: str, shape: u8) -> BirWire {
             BirVariantDef { name: "MacOs", fields: [], field_ranges: [] },
             BirVariantDef { name: "Windows", fields: [], field_ranges: [] },
             BirVariantDef { name: "Wasm", fields: [], field_ranges: [] },
+            BirVariantDef { name: "BareMetal", fields: [], field_ranges: [] },
         ],
         group: [],
     }]
@@ -400,19 +401,21 @@ priv fn rtp_os_enum_wire(target: str, shape: u8) -> BirWire {
     let c_mac = CSignature { symbol: "os_enum_macos_only", kind: FfiKind.Plain, params: [], ret: CRet.Int { scalar: BirScalar.I32 }, errno: false, variadic_from: Option.None, callbacks: [], target_mask: 2u8 }
     let c_win = CSignature { symbol: "os_enum_win_only", kind: FfiKind.Plain, params: [], ret: CRet.Int { scalar: BirScalar.I32 }, errno: false, variadic_from: Option.None, callbacks: [], target_mask: 4u8 }
     let c_wasm = CSignature { symbol: "os_enum_wasm_only", kind: FfiKind.Plain, params: [], ret: CRet.Int { scalar: BirScalar.I32 }, errno: false, variadic_from: Option.None, callbacks: [], target_mask: 8u8 }
-    let c_nonwin = CSignature { symbol: "os_enum_nonwin_only", kind: FfiKind.Plain, params: [], ret: CRet.Int { scalar: BirScalar.I32 }, errno: false, variadic_from: Option.None, callbacks: [], target_mask: 11u8 }
+    let c_bare = CSignature { symbol: "os_enum_bare_only", kind: FfiKind.Plain, params: [], ret: CRet.Int { scalar: BirScalar.I32 }, errno: false, variadic_from: Option.None, callbacks: [], target_mask: 16u8 }
+    let c_nonwin = CSignature { symbol: "os_enum_nonwin_only", kind: FfiKind.Plain, params: [], ret: CRet.Int { scalar: BirScalar.I32 }, errno: false, variadic_from: Option.None, callbacks: [], target_mask: 27u8 }
     let blocks: Vec<BirBlock> = []
     let slots: Vec<BirSlot> = []
     let reg_types: Vec<u32> = []
     if shape == 0u8 {
-        // r0: Os (TargetOs), r1: U8 (ExtractEnumTag), r2..r5: U64 results, r6: I32 dummy ccall dst
-        reg_types = [4, 2, 1, 1, 1, 1, 1]
+        // r0: Os (TargetOs), r1: U8 (ExtractEnumTag), r2..r6: U64 results, r7: dummy ccall dst
+        reg_types = [4, 2, 1, 1, 1, 1, 1, 1]
         blocks = [
-            BirBlock { id: 0, label: "", insts: [ir_probe_inst(BirOp.TargetOs { dst: 0 }), ir_probe_inst(BirOp.ExtractEnumTag { dst: 1, enum_hash: 1, src: 0 })], term: BirTerminator.Switch { discr: 1, discr_ty: BirScalar.U8, cases: [BirSwitchCase { case: 0, block: 1 }, BirSwitchCase { case: 1, block: 2 }, BirSwitchCase { case: 2, block: 3 }], default_bb: 4 }, loop_origin: Option.None },
-            BirBlock { id: 1, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 6, errno: Option.None, sig: c_lin, args: [] }), ir_probe_const(2, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 10 })], term: BirTerminator.Return { value: 2, origin: Option.None }, loop_origin: Option.None },
-            BirBlock { id: 2, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 6, errno: Option.None, sig: c_mac, args: [] }), ir_probe_const(3, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 20 })], term: BirTerminator.Return { value: 3, origin: Option.None }, loop_origin: Option.None },
-            BirBlock { id: 3, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 6, errno: Option.None, sig: c_win, args: [] }), ir_probe_const(4, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 30 })], term: BirTerminator.Return { value: 4, origin: Option.None }, loop_origin: Option.None },
-            BirBlock { id: 4, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 6, errno: Option.None, sig: c_wasm, args: [] }), ir_probe_const(5, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 40 })], term: BirTerminator.Return { value: 5, origin: Option.None }, loop_origin: Option.None },
+            BirBlock { id: 0, label: "", insts: [ir_probe_inst(BirOp.TargetOs { dst: 0 }), ir_probe_inst(BirOp.ExtractEnumTag { dst: 1, enum_hash: 1, src: 0 })], term: BirTerminator.Switch { discr: 1, discr_ty: BirScalar.U8, cases: [BirSwitchCase { case: 0, block: 1 }, BirSwitchCase { case: 1, block: 2 }, BirSwitchCase { case: 2, block: 3 }, BirSwitchCase { case: 3, block: 4 }], default_bb: 5 }, loop_origin: Option.None },
+            BirBlock { id: 1, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 7, errno: Option.None, sig: c_lin, args: [] }), ir_probe_const(2, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 10 })], term: BirTerminator.Return { value: 2, origin: Option.None }, loop_origin: Option.None },
+            BirBlock { id: 2, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 7, errno: Option.None, sig: c_mac, args: [] }), ir_probe_const(3, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 20 })], term: BirTerminator.Return { value: 3, origin: Option.None }, loop_origin: Option.None },
+            BirBlock { id: 3, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 7, errno: Option.None, sig: c_win, args: [] }), ir_probe_const(4, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 30 })], term: BirTerminator.Return { value: 4, origin: Option.None }, loop_origin: Option.None },
+            BirBlock { id: 4, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 7, errno: Option.None, sig: c_wasm, args: [] }), ir_probe_const(5, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 40 })], term: BirTerminator.Return { value: 5, origin: Option.None }, loop_origin: Option.None },
+            BirBlock { id: 5, label: "", insts: [ir_probe_inst(BirOp.CCall { dst: 7, errno: Option.None, sig: c_bare, args: [] }), ir_probe_const(6, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 50 })], term: BirTerminator.Return { value: 6, origin: Option.None }, loop_origin: Option.None },
         ]
     } else if shape == 1u8 || shape == 3u8 {
         // `std.os.target() is .Windows` joining via BirSlotKind.Temp slot 0:
@@ -461,12 +464,13 @@ priv fn rtp_os_enum_wire(target: str, shape: u8) -> BirWire {
     BirWire { target: target.clone(), entry_abi: EntryAbi.Program, arena_capacity_bytes: 65536, unchecked_bounds: false, module: m, library: Option<AbiPlan>.None }
 }
 
-test "prune_target_blocks folds enum TargetOs for match, is (Temp join), and == across all 4 OSes without leaking dead foreign declares" {
-    let targets: [(str, LlvmTarget, u32, str); 4] = [
+test "prune_target_blocks folds enum TargetOs for match, is (Temp join), and == across all 5 OSes without leaking dead foreign declares" {
+    let targets: [(str, LlvmTarget, u32, str); 5] = [
         ("x86_64-unknown-linux-gnu", LlvmTarget.X86_64Linux, 0u32, "@os_enum_linux_only"),
         ("aarch64-apple-darwin", LlvmTarget.Aarch64MacOs, 1u32, "@os_enum_macos_only"),
         ("x86_64-pc-windows-msvc", LlvmTarget.X86_64Windows, 2u32, "@os_enum_win_only"),
         ("wasm32-unknown-unknown", LlvmTarget.Wasm32Unknown, 3u32, "@os_enum_wasm_only"),
+        ("xtensa-esp-unknown-elf", LlvmTarget.XtensaEsp32s3, 4u32, "@os_enum_bare_only"),
     ]
     for entry in targets {
         let (triple, tgt, want_tag, want_match_sym) = entry
@@ -724,8 +728,10 @@ test "target_live_blocks folds TargetOs guards and target_mask without failing o
     let fm = wm.module.functions[0].function
     let Option.Some(live_wasm) = target_live_blocks(fm, wm.module.types, LlvmTarget.Wasm32Unknown) else { assert false; return }
     let Option.Some(live_linux) = target_live_blocks(fm, wm.module.types, LlvmTarget.X86_64Linux) else { assert false; return }
-    assert live_wasm[0] && !live_wasm[1] && !live_wasm[2] && !live_wasm[3] && live_wasm[4]
-    assert live_linux[0] && live_linux[1] && !live_linux[2] && !live_linux[3] && !live_linux[4]
+    let Option.Some(live_xtensa) = target_live_blocks(fm, wm.module.types, LlvmTarget.XtensaEsp32s3) else { assert false; return }
+    assert live_wasm == [true, false, false, false, true, false]
+    assert live_linux == [true, true, false, false, false, false]
+    assert live_xtensa == [true, false, false, false, false, true]
 }
 
 test "runtime primitives: BirOp.Park emits public os_sync APIs on Darwin targets" {

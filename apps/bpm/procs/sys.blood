@@ -24,7 +24,7 @@ pub layer SystemProcs: Procs needs { std.sys.Fs, std.sys.Clock, std.sys.Process,
         match std.os.target() {
             .Linux => linux_reading(taken, now)?,
             .MacOs => try { darwin_reading(taken, now)? } catch { std.os.Errno { code } => fail std.sys.io_of(code, "sysctl(KERN_PROC_ALL)") },
-            .Windows | .Wasm => fail std.sys.io_of(std.os.ENOSYS, "process table"),
+            .Windows | .Wasm | .BareMetal => fail std.sys.io_of(std.os.ENOSYS, "process table"),
         }
     }
     fn users() -> Map<u64, str> {
@@ -54,14 +54,14 @@ pub layer SystemProcs: Procs needs { std.sys.Fs, std.sys.Clock, std.sys.Process,
         match std.os.target() {
             .Linux => linux_detail(pid),
             .MacOs => darwin_detail(pid),
-            .Windows | .Wasm => Detail {},
+            .Windows | .Wasm | .BareMetal => Detail {},
         }
     }
     fn start_time(pid: u32) -> Option<StartTime> {
         match std.os.target() {
             .Linux => linux_start_time(pid),
             .MacOs => match darwin_kinfo_of(pid.to_i32()) { .Some(p) => .Some(p.start()), .None => .None },
-            .Windows | .Wasm => .None,
+            .Windows | .Wasm | .BareMetal => .None,
         }
     }
 }

@@ -22,7 +22,7 @@ pub fn std.os.nofile_soft_limit() -> u64 needs { std.os.Libc } {
 /// The soft `RLIMIT_NPROC` (`rlim_cur`), which Linux threads count against too: `0` when it is
 /// unlimited, unknown, or the host has none.
 pub fn std.os.nproc_soft_limit() -> u64 needs { std.os.Libc } {
-    if std.os.target() is .Windows | .Wasm { return 0 }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { return 0 }
     let res_id: i32 = if std.os.linux() { 6 } else { 7 }
     let rl = RlimitBuf { cur: 0, max: 0 }
     let ok = try { std.os.getrlimit_once(res_id, mut rl)?; true } catch { std.os.Errno { .. } => false }
@@ -40,7 +40,7 @@ priv const STACK_RESOURCE: i32 = 3i32
 /// reports the limit.
 pub fn std.os.raise_stack_limit(want: u64) -> u64 needs { std.os.Libc } {
     // Windows and WASM have no stack rlimit (and `setrlimit` is not even declared for wasm32).
-    if std.os.target() is .Windows | .Wasm { return 0u64 }
+    if std.os.target() is .Windows | .Wasm | .BareMetal { return 0u64 }
     let rl: RlimitBuf = RlimitBuf { cur: 0u64, max: 0u64 }
     let got: bool = provide { std.os.FdAtSys } {
         try {
