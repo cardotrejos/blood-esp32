@@ -325,6 +325,9 @@ pub fn item_target_mask(c: Ctx, attrs: Vec<blood.SurfaceAttr>) -> (u8, Vec<blood
             let blood.SurfaceExprKind.Lit { spelling } = c.s.exprs[val.index()].kind else { fail bad }
             if !blood.is_string_literal(spelling) { fail bad }
             let word = attr_text(spelling, a.span)?
+            // The official seed has four OS variants. The bridge reads the fifth
+            // mask while loading the final compiler and its standard library.
+            if word == "baremetal" { these = these | 16u8; continue }
             let bit: u8 = for row in blood.TARGET_OS_WORDS {
                 if row.word == word { break row.bit }
             } else { fail bad }
